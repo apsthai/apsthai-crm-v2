@@ -20,6 +20,7 @@ import { EducationFields } from "@/components/education-fields";
 import { academicYear, educationLookups } from "@/lib/education";
 import { AddByHand } from "@/app/financial/collect-table";
 import { type ChipState, StageChip } from "./stage-chip";
+import { type Note, NotesCard } from "./notes-card";
 
 const CURRENCIES = ["GBP", "THB", "USD", "EUR", "AUD", "NZD", "CAD", "SGD", "CHF"];
 const RELATION_WORD: Record<string, string> = { mother: "Mother", father: "Father", guardian: "Guardian", student: "Student", other: "Other" };
@@ -96,6 +97,15 @@ export default async function CasePage({ params, searchParams }: {
   ]);
   // Schools removed from the case (found by their case in the logged row).
   const { data: appDelLog } = await sb.from("change_log").select("old_value, changed_at, changed_by").eq("table_name", "applications").eq("action", "delete").like("old_value", `%"case_id": "${id}"%`);
+  // Notes: a viewer cannot read them (RLS), so do not even ask. Deleted notes show in History for admin only.
+  const viewerNow = isViewer(me);
+  const [notesRes, noteDelLog] = viewerNow
+    ? [{ data: [] }, { data: [] }]
+    : await Promise.all([
+      sb.from("case_notes").select("id, body, talked_on, talked_with, created_at, created_by").eq("case_id", id).order("talked_on", { ascending: false }).order("created_at", { ascending: false }),
+      sb.from("change_log").select("changed_at, changed_by").eq("table_name", "case_notes").eq("action", "delete").like("old_value", `%"case_id": "${id}"%`),
+    ]);
+  const noteRows = (notesRes.data ?? []) as Note[];
   const { data: revertLog } = await sb.from("change_log").select("changed_at, changed_by").eq("table_name", "cases").eq("action", "revert").eq("row_id", id);
   const { data: fb } = appIds.length
     ? await sb.from("feedback").select("id, application_id, date, feedback, action, created_at, created_by").in("application_id", appIds).order("date", { ascending: false })
@@ -182,6 +192,9 @@ export default async function CasePage({ params, searchParams }: {
       }),
     ...((taskDelLog.data ?? []) as { old_value: string | null; changed_at: string; changed_by: string | null }[])
       .map((l) => { let title = "task"; try { title = JSON.parse(l.old_value ?? "{}").title ?? title; } catch { /* keep */ } return { at: l.changed_at, by: l.changed_by, what: `Task deleted: ${title}` }; }),
+    // Notes show in History without their text.
+    ...noteRows.map((n) => ({ at: n.created_at, by: n.created_by, what: "Note added" })),
+    ...((noteDelLog.data ?? []) as { changed_at: string; changed_by: string | null }[]).map((l) => ({ at: l.changed_at, by: l.changed_by, what: "Note deleted" })),
     ...doneTasks.map((t) => ({ at: t.done_at!, by: t.done_by, what: `Task done: ${t.title}` })),
     ...fbRows.map((f) => ({ at: f.created_at, by: f.created_by, what: `Feedback on ${appName(appById.get(f.application_id))}: ${f.feedback}` })),
     ...linkRows.map((l) => ({ at: l.created_at, by: null, what: `${who.get(l.staff_id)} assigned to the case from ${fmtDate(l.start_date)}` })),
@@ -451,6 +464,9 @@ export default async function CasePage({ params, searchParams }: {
         </div>
 
         <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-5">
+          {!viewer && (
+            <NotesCard notes={noteRows} caseId={id} meId={me.id} isAdmin={isAdmin} canAdd={isAdmin || onCase} today={today} who={who} />
+          )}
           <Card title="Case details">
             {[
               ["Service", kase.category.name_en], ["Intake", fmtMonth(kase.intake)],

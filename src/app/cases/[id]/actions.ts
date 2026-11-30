@@ -226,6 +226,38 @@ export async function deleteTask(fd: FormData) {
   back(caseId, changed(r));
 }
 
+// Case notes: what was talked about. RLS: the case's staff and admin add; the writer edits; the writer or admin deletes.
+const TALKED_WITH = ["student", "mother", "father", "guardian", "school", "other"];
+const noteFields = (fd: FormData) => {
+  const w = s(fd, "talked_with");
+  return { body: s(fd, "body"), talked_on: s(fd, "talked_on") ?? todayBangkok(), talked_with: w && TALKED_WITH.includes(w) ? w : null };
+};
+
+export async function addNote(fd: FormData) {
+  const { supabase, me } = await getMe();
+  const caseId = s(fd, "case_id")!;
+  const f = noteFields(fd);
+  if (!f.body) return back(caseId, "Write the note first");
+  const { error } = await supabase.from("case_notes").insert({ case_id: caseId, created_by: me.id, ...f });
+  back(caseId, error);
+}
+
+export async function updateNote(fd: FormData) {
+  const { supabase } = await getMe();
+  const caseId = s(fd, "case_id")!;
+  const f = noteFields(fd);
+  if (!f.body) return back(caseId, "Write the note first");
+  const r = await supabase.from("case_notes").update(f).eq("id", s(fd, "note_id")!).select("id");
+  back(caseId, changed(r));
+}
+
+export async function deleteNote(fd: FormData) {
+  const { supabase } = await getMe();
+  const caseId = s(fd, "case_id")!;
+  const r = await supabase.from("case_notes").delete().eq("id", s(fd, "note_id")!).select("id");
+  back(caseId, changed(r));
+}
+
 // PDPA consent on the student. RLS lets the case's staff and admin change it; a viewer cannot.
 export async function savePdpa(fd: FormData) {
   const { supabase } = await getMe();
