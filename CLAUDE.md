@@ -43,7 +43,7 @@ The database in Supabase was kept and is the source of truth.
 - Activity types and piece types (rates, usual people) are lists the owner edits in Admin, Types. Never hard code them.
 - The date decides the rate of a Work log item; nobody types it there, not even admin (owner, 28 Dec 2026). New price = new rate in Types.
 - Staff see a type only when they are in it (usual person, on an item, or added one); with no type there is no Work log in their menu.
-  The database decides (`my_piece_types`).
+  The database decides (`my_piece_types`). On an item the team picks only from the usual people; admin can add anybody.
 - Work log items are written only through `save_work_item` / `delete_work_item`. They keep their own rate and people, go
   straight into a payout round, and lock once that round is checked. A rate used by an item is locked: add a new one.
 - `staff.leaving_date` is the first day a person no longer works. Everything follows from it: no access, no new work, and

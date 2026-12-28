@@ -13,8 +13,8 @@ export type FormType = {
 };
 export type FormItem = { id: string; name: string; date: string; link: string | null; title: string | null; qty: number; rate: number; staff: string[] };
 
-export function ItemForm({ type, item, date: date0, staff, cancelHref }: {
-  type: FormType; item?: FormItem; date: string; staff: { id: string; codename: string }[]; cancelHref: string;
+export function ItemForm({ type, item, date: date0, staff, admin, cancelHref }: {
+  type: FormType; item?: FormItem; date: string; staff: { id: string; codename: string }[]; admin: boolean; cancelHref: string;
 }) {
   const [error, action, busy] = useActionState(saveItem, null);
   const [date, setDate] = useState(item?.date ?? date0);
@@ -26,7 +26,8 @@ export function ItemForm({ type, item, date: date0, staff, cancelHref }: {
   const usual = type.rates.filter((r) => r.from_date <= date).sort((a, b) => b.from_date.localeCompare(a.from_date))[0]?.rate;
   // Never typed here: the date decides it. An item keeps its own rate until its date changes (the database does the same).
   const rate = item && date === item.date ? item.rate : usual;
-  const shown = staff.filter((p) => all || type.usual.includes(p.id) || who.includes(p.id));
+  // The team picks from the usual people, and anybody admin already put on the item. Only admin adds somebody else.
+  const shown = staff.filter((p) => all || type.usual.includes(p.id) || item?.staff.includes(p.id) || who.includes(p.id));
   const split = who.length > 1 ? `split equally by ${who.length}` : who.length ? "1 person" : "nobody yet";
   const toggle = (id: string) => setWho(who.includes(id) ? who.filter((x) => x !== id) : [...who, id]);
 
@@ -68,7 +69,7 @@ export function ItemForm({ type, item, date: date0, staff, cancelHref }: {
                 <input type="checkbox" name="staff" value={p.id} checked={who.includes(p.id)} onChange={() => toggle(p.id)} className="size-4" />{p.codename}
               </label>
             ))}
-            <button type="button" data-edit onClick={() => setAll(!all)} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-[13px] text-navy hover:border-navy">{all ? "Show fewer" : "+ Someone else"}</button>
+            {admin && <button type="button" data-edit onClick={() => setAll(!all)} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-[13px] text-navy hover:border-navy">{all ? "Show fewer" : "+ Someone else"}</button>}
           </div>
         </fieldset>
         <span className="flex gap-2">

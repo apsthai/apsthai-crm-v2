@@ -125,7 +125,7 @@ export default async function TypesPage({ searchParams }: { searchParams: Promis
                       <Panel title={`Edit: ${p.name}`}>
                         <PieceForm today={today} p={p} lockCycle={n > 0} />
                         <div className="grid gap-5 md:grid-cols-3">
-                          <People kind="piece" typeId={p.id} people={p.people} staff={staff} sub="They see this tab in Work log and are ticked for you there. Anyone can be ticked or unticked on an item. The amount is split by the number ticked." />
+                          <People kind="piece" typeId={p.id} people={p.people} staff={staff} sub="They see this tab in Work log and are ticked for you there. On an item the team picks from these people; only you can add somebody else. The amount is split by the number ticked." />
                           <Rates p={p} used={used} editing={p.rates.find((x) => x.id === sp.rate && !used.has(x.id))} today={today} />
                           <OffOrDelete kind="piece" id={p.id} name={p.name} off={p.off_from} today={today} usedBy={n} />
                         </div>
