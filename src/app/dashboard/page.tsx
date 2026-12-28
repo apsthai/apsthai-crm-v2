@@ -7,6 +7,8 @@ import { fmtPoints } from "@/lib/money";
 import { loadNeeds, type Need } from "@/lib/needs";
 import { loadWorkload, personLoad, type Workload } from "@/lib/workload";
 import { aboutCase, dueText, isOpen, type SentWork, WORK } from "../sent/shared";
+import { Submit } from "@/components/submit";
+import { readNotice } from "../team/actions";
 import { loadCompany, loadMine } from "./data";
 import { type Todo, TodoList } from "./todo-list";
 
@@ -22,7 +24,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const cycle = cycleOf(today);
   const h = hourBangkok();
   const greeting = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
-  const [load, needs, mine, company, staffRes, newRes, sentRes] = await Promise.all([
+  const [load, needs, mine, company, staffRes, newRes, sentRes, noticeRes] = await Promise.all([
     loadWorkload(sb, today),
     loadNeeds(),
     all ? null : loadMine(sb, me.id, cycle),
@@ -30,6 +32,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
     sb.from("staff").select("id, codename"),
     viewer ? { data: [] } : sb.rpc("new_work_replies"),
     viewer ? { data: [] } : sb.from("sent_work").select(WORK).eq("from_id", me.id),
+    all ? { data: [] } : sb.rpc("unread_notices"),
   ]);
   const who = new Map((staffRes.data ?? []).map((x) => [x.id as string, x.codename as string]));
 
@@ -111,6 +114,15 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         </div>
       </div>
       <Flash ok={sp.ok} err={sp.err} />
+      {((noticeRes.data ?? []) as { id: string; body: string; created_at: string; created_by: string | null }[]).map((n) => (
+        <section key={n.id} aria-label="Notice" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-navy/30 bg-navy-50 px-5 py-4">
+          <div className="min-w-0 flex-[1_1_300px]">
+            <span className="text-[13px] text-slate-500">Notice{n.created_by && who.has(n.created_by) ? ` from ${who.get(n.created_by)}` : ""} · {timeOf(n.created_at, today)}</span>
+            <p className="mt-0.5 text-sm font-medium break-words whitespace-pre-wrap text-slate-900">{n.body}</p>
+          </div>
+          <form action={readNotice}><input type="hidden" name="id" value={n.id} /><Submit>I have read this</Submit></form>
+        </section>
+      ))}
 
       {all ? (
         <>

@@ -7,13 +7,14 @@ import { todayBangkok } from "@/lib/dates";
 import { loadNeeds } from "@/lib/needs";
 import { IS_TEST } from "@/lib/supabase/config";
 import { Icon, type IconName } from "./icons";
+import { Opened } from "./opened";
 import { ReadOnlyGuard } from "./read-only-guard";
 
 // Pages that live under Today in the menu.
-const TODAY = ["/dashboard", "/flight-deck", "/reminders", "/approvals", "/sent"];
+const TODAY = ["/dashboard", "/flight-deck", "/team", "/reminders", "/approvals", "/sent"];
 const isOn = (href: string, active: string) => (href === "/dashboard" ? TODAY : [href]).some((x) => active.startsWith(x));
 
-// The number on Today: this person's own work late or due today, work sent to them, new replies, and for Admin (and the
+// The number on Today: this person's own work late or due today, work sent to them, new replies and notices, and for Admin (and the
 // viewer) the lines of Needs you.
 export const getWaiting = cache(async () => {
   const { supabase, me } = await getMe();
@@ -100,6 +101,7 @@ export async function AppShell({ active, children }: { name?: string; active: st
         })}
       </nav>
       {viewer && <ReadOnlyGuard />}
+      {me.role === "staff" && <Opened />}
     </div>
   );
 }
@@ -108,7 +110,7 @@ export async function AppShell({ active, children }: { name?: string; active: st
 export async function TodayTabs({ active }: { active: string }) {
   const { me } = await getMe();
   if (!seesAll(me)) return null;
-  const tabs = [["/dashboard", "My day"], ["/flight-deck", "Flight Deck"]];
+  const tabs = [["/dashboard", "My day"], ["/flight-deck", "Flight Deck"], ...(me.role === "admin" ? [["/team", "Team"]] : [])];
   return (
     <nav aria-label="Today" className="no-print flex flex-wrap gap-1 self-start rounded-lg bg-slate-200 p-1 text-sm">
       {tabs.map(([href, label]) => (

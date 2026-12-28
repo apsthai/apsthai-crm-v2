@@ -21,6 +21,7 @@ export default async function MorePage() {
   const { me } = await getMe();
   const office: Item[] = [
     { href: "/flight-deck", icon: "today", label: "Flight Deck", sub: "Targets, money, team" },
+    ...(me.role === "admin" ? [{ href: "/team", icon: "person", label: "Team usage", sub: "Who opened the CRM, notices" } as Item] : []),
     { href: "/financial", icon: "money", label: "Financial", sub: "To collect, invoices, payouts" },
     { href: "/admin", icon: "admin", label: "Admin", sub: "Staff, types, schools, services" },
   ];
