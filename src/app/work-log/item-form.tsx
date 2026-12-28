@@ -13,19 +13,19 @@ export type FormType = {
 };
 export type FormItem = { id: string; name: string; date: string; link: string | null; title: string | null; qty: number; rate: number; staff: string[] };
 
-export function ItemForm({ type, item, date: date0, staff, admin, cancelHref }: {
-  type: FormType; item?: FormItem; date: string; staff: { id: string; codename: string }[]; admin: boolean; cancelHref: string;
+export function ItemForm({ type, item, date: date0, staff, cancelHref }: {
+  type: FormType; item?: FormItem; date: string; staff: { id: string; codename: string }[]; cancelHref: string;
 }) {
   const [error, action, busy] = useActionState(saveItem, null);
   const [date, setDate] = useState(item?.date ?? date0);
   const [link, setLink] = useState(item?.link ?? "");
   const [title, setTitle] = useState(item?.title ?? "");
   const [qty, setQty] = useState(item ? String(item.qty) : "");
-  const [typed, setTyped] = useState<string | null>(item ? String(item.rate) : null); // null = the usual rate on that date
   const [who, setWho] = useState<string[]>(item?.staff ?? type.usual);
   const [all, setAll] = useState(false);
   const usual = type.rates.filter((r) => r.from_date <= date).sort((a, b) => b.from_date.localeCompare(a.from_date))[0]?.rate;
-  const rate = typed ?? (usual === undefined ? "" : String(usual));
+  // Never typed here: the date decides it. An item keeps its own rate until its date changes (the database does the same).
+  const rate = item && date === item.date ? item.rate : usual;
   const shown = staff.filter((p) => all || type.usual.includes(p.id) || who.includes(p.id));
   const split = who.length > 1 ? `split equally by ${who.length}` : who.length ? "1 person" : "nobody yet";
   const toggle = (id: string) => setWho(who.includes(id) ? who.filter((x) => x !== id) : [...who, id]);
@@ -57,11 +57,7 @@ export function ItemForm({ type, item, date: date0, staff, admin, cancelHref }: 
         {type.counts_many && (
           <Field label="How many" className="w-24"><input name="qty" value={qty} onChange={(e) => setQty(e.target.value)} required inputMode="numeric" placeholder="0" className={inputCls} /></Field>
         )}
-        {admin ? (
-          <Field label="THB each" className="w-28"><input name="rate" value={rate} onChange={(e) => setTyped(e.target.value)} required inputMode="decimal" className={inputCls} /></Field>
-        ) : (
-          <div className="flex flex-col gap-1"><span className="text-[13px] font-medium text-slate-600">THB each</span><span className="py-2 text-sm font-semibold">{rate || "Not set"}</span></div>
-        )}
+        <div className="flex flex-col gap-1"><span className="text-[13px] font-medium text-slate-600">THB each</span><span className="py-2 text-sm font-semibold">{rate ?? "Not set"}</span></div>
       </div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <fieldset className="min-w-0">

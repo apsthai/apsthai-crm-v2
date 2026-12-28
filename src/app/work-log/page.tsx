@@ -107,7 +107,7 @@ export default async function WorkLogPage({ searchParams }: { searchParams: Prom
       {!isViewer(me) && (editing || (!off && (admin || !t.admin_only))) && (
         <section id="form" className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5">
           <h2 className="text-base font-semibold text-slate-900">{editing ? `Edit: ${nameOf(editing)}, ${fmtDate(editing.date)}` : `Add to ${t.name}`}</h2>
-          <ItemForm key={editing ? editing.id : `${t.id}${period.period_start}${items.length}`} type={formType} date={newDate} staff={formStaff} admin={admin} cancelHref={here}
+          <ItemForm key={editing ? editing.id : `${t.id}${period.period_start}${items.length}`} type={formType} date={newDate} staff={formStaff} cancelHref={here}
             item={editing && { id: editing.id, name: nameOf(editing), date: editing.date, link: editing.link, title: editing.title, qty: editing.qty, rate: Number(editing.rate), staff: editing.people.map((p) => p.staff_id) }} />
           <p className="text-[13px] text-slate-500">
             {t.has_link ? "The same link cannot be added twice. " : ""}The amount is split equally between the people ticked.

@@ -13,11 +13,10 @@ export async function saveItem(_prev: string | null, fd: FormData): Promise<stri
   const { supabase, me } = await getMe();
   if (isViewer(me)) return "Not allowed";
   const type = s(fd, "type")!, date = s(fd, "date");
-  const qty = num(s(fd, "qty")), rate = num(s(fd, "rate"));
+  const qty = num(s(fd, "qty"));
   if (qty !== null && !Number.isInteger(qty)) return "Enter how many, as a whole number";
-  if (rate !== null && !(rate > 0)) return "Enter the amount for each one";
   const { error } = await supabase.rpc("save_work_item", {
-    p_id: s(fd, "id"), p_type: type, p_date: date, p_link: s(fd, "link"), p_title: s(fd, "title"), p_qty: qty, p_rate: rate,
+    p_id: s(fd, "id"), p_type: type, p_date: date, p_link: s(fd, "link"), p_title: s(fd, "title"), p_qty: qty, p_rate: null, // the date decides the rate
     p_staff: fd.getAll("staff").map(String),
   });
   if (error) return error.message;
