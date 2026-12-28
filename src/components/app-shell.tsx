@@ -26,18 +26,26 @@ export const getWaiting = cache(async () => {
   return { reminders: remind.count ?? 0, approvals: approve.count ?? 0 };
 });
 
+// Work log is in the menu only for people who are in one of its types (the database decides which types a person sees).
+export const hasWorkLog = cache(async () => {
+  const { supabase, me } = await getMe();
+  if (seesAll(me)) return true;
+  const { count } = await supabase.from("piece_types").select("id", { count: "exact", head: true });
+  return (count ?? 0) > 0;
+});
+
 const Count = ({ n }: { n: number }) => n ? <span className="rounded-full bg-navy px-1.5 text-xs leading-5 font-semibold text-white">{n}</span> : null;
 
 // The menu: along the top on a computer, a bar at the bottom on a phone.
 export async function AppShell({ active, children }: { name?: string; active: string; children: React.ReactNode }) {
   const { me } = await getMe();
   const viewer = isViewer(me);
-  const w = await getWaiting();
+  const [w, workLog] = await Promise.all([getWaiting(), hasWorkLog()]);
   const waiting = w.reminders + w.approvals;
   const nav = [
     { href: "/dashboard", label: "Today", badge: waiting },
     { href: "/cases", label: "Cases" },
-    { href: "/work-log", label: "Work log" },
+    ...(workLog ? [{ href: "/work-log", label: "Work log" }] : []),
     ...(seesAll(me) ? [{ href: "/financial", label: "Financial" }, { href: "/admin", label: "Admin" }] : []),
   ] as { href: string; label: string; badge?: number }[];
   const bar = [

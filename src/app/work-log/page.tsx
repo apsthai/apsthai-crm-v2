@@ -47,7 +47,7 @@ export default async function WorkLogPage({ searchParams }: { searchParams: Prom
       <p className="mt-0.5 text-sm text-slate-500">Work that is paid per piece, not per case.</p>
     </div>
   );
-  if (!t) return <AppShell active="/work-log">{head}<p className="text-sm text-slate-500">No types yet.{admin && <> Add one in <Link href="/admin/types" className="text-navy underline">Admin, Types</Link>.</>}</p></AppShell>;
+  if (!t) return <AppShell active="/work-log">{head}<p className="text-sm text-slate-500">{admin ? "No types yet." : "You are not in any of this work yet."}{admin && <> Add one in <Link href="/admin/types" className="text-navy underline">Admin, Types</Link>.</>}</p></AppShell>;
 
   const scheds = ((schedRes.data ?? []) as (Period & { cycle: string })[]).filter((x) => x.cycle === t.cycle);
   const firstRate = t.rates.map((r) => r.from_date).sort()[0] ?? today;

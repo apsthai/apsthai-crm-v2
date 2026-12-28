@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, hasWorkLog } from "@/components/app-shell";
 import { Icon, type IconName } from "@/components/icons";
 import { getMe, seesAll } from "@/lib/auth";
 
@@ -27,7 +27,7 @@ export default async function MorePage() {
   return (
     <AppShell active="/more">
       <h1 className="text-2xl font-semibold text-slate-900">More</h1>
-      <section className={card}><List items={[{ href: "/work-log", icon: "log", label: "Work log", sub: "Work that is paid per piece" }]} /></section>
+      {(await hasWorkLog()) && <section className={card}><List items={[{ href: "/work-log", icon: "log", label: "Work log", sub: "Work that is paid per piece" }]} /></section>}
       {seesAll(me) && <section className={card}><List items={office} /></section>}
       <section className={card}>
         <List items={[{ href: "/account", icon: "person", label: "My account", sub: "Change password" }]} />
