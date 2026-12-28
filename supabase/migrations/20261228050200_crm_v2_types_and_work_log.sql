@@ -90,6 +90,7 @@ begin
   foreach t in array array['activity_types','activity_type_people','piece_types','piece_type_people','piece_rates','work_items','work_item_people'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon', t);
+    execute format('grant select, insert, update, delete on public.%I to authenticated', t);
     execute format('create policy %I on public.%I for select to authenticated using ((select public.is_staff()))', t || '_read', t);
     if t in ('work_items', 'work_item_people') then
       execute format('revoke insert, update, delete, truncate on public.%I from authenticated', t);
