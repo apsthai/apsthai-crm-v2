@@ -3,9 +3,9 @@
 import { useFormStatus } from "react-dom";
 
 // A submit button that shows a spinner and blocks double clicks while the form is saving.
-export function Submit({ children, className = "", variant = "primary", name, value }:
-  { children: React.ReactNode; className?: string; variant?: "primary" | "ghost" | "danger"; name?: string; value?: string }) {
-  const { pending } = useFormStatus();
+export function Submit({ children, className = "", variant = "primary", name, value, busy = false }:
+  { children: React.ReactNode; className?: string; variant?: "primary" | "ghost" | "danger"; name?: string; value?: string; busy?: boolean }) {
+  const pending = useFormStatus().pending || busy; // busy: for a form that sends itself
   const look = variant === "primary"
     ? "bg-navy text-white hover:bg-navy-dark border-transparent"
     : variant === "danger"

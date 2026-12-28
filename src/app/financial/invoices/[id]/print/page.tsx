@@ -62,7 +62,7 @@ export default async function PrintInvoice({ params }: { params: Promise<{ id: s
         fontFamily: th ? "'IBM Plex Sans Thai', Arial, sans-serif" : "Arial, Helvetica, sans-serif", display: "flex", flexDirection: "column", gap: 22 }}
         className="mx-auto shadow-lg print:shadow-none">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 24, paddingBottom: 14, borderBottom: `2px solid ${NAVY}` }}>
-          <Image src="/apsthai-seal.png" alt="APSthai company seal" width={96} height={106} style={{ objectFit: "contain" }} />
+          <Image src="/apsthai-seal.png" unoptimized alt="APSthai company seal" width={96} height={106} style={{ objectFit: "contain" }} />
           <div style={{ textAlign: "right", display: "flex", flexDirection: "column", gap: 5 }}>
             <div style={{ fontSize: 20, fontWeight: 700, color: NAVY }}>{th ? c.name_th : c.name_en}</div>
             <div style={{ fontSize: 11, maxWidth: 420 }}>{th ? c.address_th : c.address_en}</div>

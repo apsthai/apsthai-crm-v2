@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
-import { getMe, isViewer } from "@/lib/auth";
+import { getMe, isViewer, notLeft } from "@/lib/auth";
 import { fmtMonth, todayBangkok } from "@/lib/dates";
 import { educationLookups } from "@/lib/education";
 import { NewCaseForm, type StudentOption } from "./new-case-form";
@@ -14,7 +14,7 @@ export default async function NewCasePage() {
       .is("merged_into", null).is("anonymized_at", null).order("codename"),
     sb.from("categories").select("id, name_en").eq("active", true).order("sort_order"),
     sb.from("lead_channels").select("id, name_en").eq("active", true).order("sort_order"),
-    sb.from("staff").select("id, codename").eq("handles_cases", true).eq("active", true).order("codename"),
+    sb.from("staff").select("id, codename").eq("handles_cases", true).eq("active", true).or(notLeft(todayBangkok())).order("codename"),
     educationLookups(sb),
   ]);
   if (students.error) throw new Error(students.error.message);
@@ -29,7 +29,7 @@ export default async function NewCasePage() {
   }));
 
   return (
-    <AppShell active="/cases">
+    <AppShell active="/cases/new">
       <div>
         <Link href="/cases" className="text-sm text-navy hover:underline">← Cases</Link>
         <h1 className="mt-1 text-2xl font-semibold text-slate-900">New case</h1>

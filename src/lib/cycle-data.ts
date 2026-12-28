@@ -49,7 +49,7 @@ export async function loadCycles(sb: SupabaseClient, today: string, cycles: Cycl
     sb.from("v_latest_rate").select("currency, rate_thb"),
     sb.from("v_cashflow").select("case_id, amount_thb").eq("kind", "weighted"),
     sb.from("payments").select("received_date, received_thb").gte("received_date", from).lte("received_date", to),
-    sb.from("staff").select("id, codename, active, handles_cases"),
+    sb.from("staff").select("id, codename, active, handles_cases, leaving_date"),
     sb.from("case_staff").select("case_id, staff_id").is("end_date", null),
     sb.from("points_ledger").select("staff_id, points, date").gte("date", from).lte("date", to),
     sb.from("kpi_targets").select("cycle_start, staff_id, points").in("cycle_start", starts),
@@ -121,8 +121,8 @@ export async function loadCycles(sb: SupabaseClient, today: string, cycles: Cycl
     const kpiBy = new Map((kpis.data ?? []).filter((k) => k.cycle_start === cy.start).map((k) => [k.staff_id as string, Number(k.points)]));
     const activeIds = new Set(active.map((c) => c.id));
     const newIds = new Set(newWeek.map((c) => c.id));
-    const team = ((staff.data ?? []) as { id: string; codename: string; active: boolean; handles_cases: boolean }[])
-      .filter((s) => (s.active && s.handles_cases) || pointsBy.has(s.id) || kpiBy.has(s.id))
+    const team = ((staff.data ?? []) as { id: string; codename: string; active: boolean; handles_cases: boolean; leaving_date: string | null }[])
+      .filter((s) => (s.active && s.handles_cases && (!s.leaving_date || s.leaving_date > today)) || pointsBy.has(s.id) || kpiBy.has(s.id))
       .map((s) => {
         const mine = link.filter((l) => l.staff_id === s.id);
         const points = pointsBy.get(s.id) ?? 0;

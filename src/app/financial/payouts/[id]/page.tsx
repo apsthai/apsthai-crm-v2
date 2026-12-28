@@ -13,6 +13,7 @@ const one = <T,>(x: One<T>): T | null => (Array.isArray(x) ? x[0] ?? null : x);
 type Line = {
   id: string; line_type: string; base_thb: number | null; share: number | null; amount: number; note: string | null; created_at: string;
   rule: One<{ method: string; value: number | null }>;
+  work: One<{ title: string | null; date: string; qty: number; rate: number; type: One<{ name: string }> }>;
   kase: One<{ intake: string | null; student: One<{ codename: string }>; category: One<{ name_en: string }> }>;
   pl: One<{ payment: One<{ received_date: string; invoice: One<{ invoice_no: string | null }> }>;
     rv: One<{ school: One<{ name: string }>; app: One<{ product: One<{ school: One<{ name: string }> }> }> }> }>;
@@ -23,8 +24,9 @@ async function load(id: string) {
   if (!seesAll(me)) redirect("/dashboard");
   const { data } = await sb.from("payouts")
     .select(`id, recipient_type, pay_date, status, total, paid_date, paid_amount, note,
-      staff:staff!payouts_staff_id_fkey(codename, firstname, lastname), partner:partners(name),
+      staff:staff!payouts_staff_id_fkey(codename, firstname, lastname, leaving_date), partner:partners(name),
       lines:payout_lines(id, line_type, base_thb, share, amount, note, created_at, rule:payout_rules(method, value),
+        work:work_items(title, date, qty, rate, type:piece_types(name)),
         kase:cases(intake, student:students(codename), category:categories(name_en)),
         pl:payment_lines(payment:payments(received_date, invoice:invoices(invoice_no)), rv:receivables(school:schools(name), app:applications(product:products(school:schools(name))))))`)
     .eq("id", id).maybeSingle();
@@ -52,11 +54,16 @@ export default async function PayoutSummary({ params }: { params: Promise<{ id: 
   const team = p.recipient_type === "staff";
   const who = whoOf(p);
   const lines = [...(p.lines as unknown as Line[])].sort((a, b) => a.created_at.localeCompare(b.created_at));
-  // The round's money came in during the month before the pay month.
-  const moneyMonth = addMonths(`${p.pay_date.slice(0, 7)}-01`, -1);
+  // The month this round pays for, from the pay dates.
+  const { data: sched } = await sb.from("payout_schedules").select("period_start").eq("cycle", "next_month")
+    .eq(team ? "pay_date" : "partner_pay_date", p.pay_date).limit(1).maybeSingle();
+  const moneyMonth = sched?.period_start ?? addMonths(`${p.pay_date.slice(0, 7)}-01`, team ? -2 : -1);
+  const left = one(p.staff as One<{ leaving_date: string | null }>)?.leaving_date;
+  const notPaid = p.status !== "paid" && !!left && left <= p.pay_date;
+  const hasWork = lines.some((l) => l.work);
   const total = Number(p.total);
   const status = p.status === "paid" ? `Paid ${fmtDate(p.paid_date)} · ฿${n2(Number(p.paid_amount ?? total))}`
-    : p.status === "reviewed" ? `Checked · to be paid ${fmtDate(p.pay_date)}` : "Not checked yet (draft)";
+    : notPaid ? `Not paid: left on ${fmtDate(left)}` : p.status === "reviewed" ? `Checked · to be paid ${fmtDate(p.pay_date)}` : "Not checked yet (draft)";
   const cell = { padding: "6px 8px", borderBottom: "1px solid #e5e7eb" } as const;
   const head = { padding: "6px 8px", textAlign: "left" as const, fontWeight: 600 };
 
@@ -74,7 +81,7 @@ export default async function PayoutSummary({ params }: { params: Promise<{ id: 
         fontFamily: "'IBM Plex Sans Thai', Arial, sans-serif", display: "flex", flexDirection: "column", gap: 20 }}
         className="mx-auto shadow-lg print:shadow-none">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 24, paddingBottom: 14, borderBottom: `2px solid ${NAVY}` }}>
-          <Image src="/apsthai-seal.png" alt="APSthai company seal" width={88} height={97} style={{ objectFit: "contain" }} />
+          <Image src="/apsthai-seal.png" unoptimized alt="APSthai company seal" width={88} height={97} style={{ objectFit: "contain" }} />
           <div style={{ textAlign: "right", display: "flex", flexDirection: "column", gap: 4 }}>
             <div style={{ fontSize: 19, fontWeight: 700, color: NAVY }}>{c.name_en}</div>
             <div style={{ fontSize: 11, maxWidth: 420 }}>{c.address_en}</div>
@@ -84,7 +91,7 @@ export default async function PayoutSummary({ params }: { params: Promise<{ id: 
 
         <div style={{ textAlign: "center", fontSize: 24, fontWeight: 700, color: NAVY }}>
           PAYOUT SUMMARY
-          <div style={{ fontSize: 13, fontWeight: 400, color: "#374151", marginTop: 2 }}>{team ? "Team commission" : "Partner share"} · money in {fmtMonth(moneyMonth)}</div>
+          <div style={{ fontSize: 13, fontWeight: 400, color: "#374151", marginTop: 2 }}>{hasWork ? `Team pay · ${fmtMonth(moneyMonth)} round` : `${team ? "Team commission" : "Partner share"} · money in ${fmtMonth(moneyMonth)}`}</div>
         </div>
 
         <div style={{ display: "flex", justifyContent: "space-between", gap: 24 }}>
@@ -103,9 +110,9 @@ export default async function PayoutSummary({ params }: { params: Promise<{ id: 
           <thead>
             <tr style={{ background: NAVY, color: "#fff" }}>
               <th style={{ ...head, width: 28, textAlign: "center" }}>No.</th>
-              <th style={head}>Student · service</th>
-              <th style={head}>Invoice · money in</th>
-              <th style={{ ...head, textAlign: "right" }}>{team ? "Before VAT (THB)" : "THB in"}</th>
+              <th style={head}>{hasWork ? "Student or work" : "Student · service"}</th>
+              <th style={head}>{hasWork ? "Invoice · date" : "Invoice · money in"}</th>
+              <th style={{ ...head, textAlign: "right" }}>{team ? hasWork ? "Before split (THB)" : "Before VAT (THB)" : "THB in"}</th>
               <th style={{ ...head, textAlign: "right" }}>Share</th>
               <th style={{ ...head, textAlign: "right" }}>Amount (THB)</th>
             </tr>
@@ -119,18 +126,20 @@ export default async function PayoutSummary({ params }: { params: Promise<{ id: 
               // The payer school, or for an amount added by hand the school the student applied to.
               const school = one(rv?.school ?? null)?.name ?? one(one(one(rv?.app ?? null)?.product ?? null)?.school ?? null)?.name;
               const rule = one(l.rule);
-              const share = team
+              const work = one(l.work);
+              const share = work ? (Number(l.share) < 1 ? `1/${Math.round(1 / Number(l.share))}` : "All") : team
                 ? `${rule?.method === "percent" ? `${Number(rule.value)}%` : "Fixed"}${l.share && Number(l.share) < 1 ? ` × 1/${Math.round(1 / Number(l.share))}` : ""}`
                 : `${Math.round(Number(l.share ?? 0) * 10000) / 100}%`;
               return (
                 <tr key={l.id} style={{ background: i % 2 ? "#f9fafb" : "#fff" }}>
                   <td style={{ ...cell, textAlign: "center" }}>{i + 1}</td>
                   <td style={cell}>
-                    <div style={{ fontWeight: 600 }}>{one(k?.student ?? null)?.codename ?? l.note}</div>
-                    <div style={{ color: "#6b7280" }}>{[one(k?.category ?? null)?.name_en, school].filter(Boolean).join(" · ")}</div>
+                    <div style={{ fontWeight: 600 }}>{one(k?.student ?? null)?.codename ?? one(work?.type ?? null)?.name ?? l.note}</div>
+                    <div style={{ color: "#6b7280" }}>{work ? work.title : [one(k?.category ?? null)?.name_en, school].filter(Boolean).join(" · ")}</div>
                   </td>
                   <td style={cell}>
-                    <div>{one(pay?.invoice ?? null)?.invoice_no ?? (l.line_type === "commission" ? "Stage done" : "")}</div>
+                    <div>{one(pay?.invoice ?? null)?.invoice_no ?? (work ? `${work.qty} × ฿${n2(Number(work.rate))}` : l.line_type === "commission" ? "Stage done" : "")}</div>
+                    {work && <div style={{ color: "#6b7280" }}>{fmtDate(work.date)}</div>}
                     {pay && <div style={{ color: "#6b7280" }}>{fmtDate(pay.received_date)}</div>}
                   </td>
                   <td style={{ ...cell, textAlign: "right" }}>{l.base_thb != null ? n2(Number(l.base_thb)) : ""}</td>
@@ -144,7 +153,7 @@ export default async function PayoutSummary({ params }: { params: Promise<{ id: 
         </table>
 
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 40, padding: "7px 0", borderTop: `2px solid ${NAVY}`, borderBottom: `2px solid ${NAVY}`, fontSize: 14, fontWeight: 700 }}>
-          <span>TOTAL (THB)</span><span>{n2(total)}</span>
+          <span>{team ? "TOTAL BEFORE WHT (THB)" : "TOTAL (THB)"}</span><span>{n2(total)}</span>
         </div>
         {p.status === "paid" && Number(p.paid_amount ?? total) !== total && (
           <div style={{ textAlign: "right", fontSize: 12 }}>Transferred: ฿{n2(Number(p.paid_amount))}{p.note ? ` · ${p.note}` : ""}</div>
@@ -155,7 +164,8 @@ export default async function PayoutSummary({ params }: { params: Promise<{ id: 
           <div style={{ fontWeight: 700, color: NAVY }}>How this is worked out</div>
           {team ? (
             <div>Commission is a percentage of the money the school paid us, before VAT, counted in the month the money came in.
-              When two people share a case, the amount is split equally (1/2). Paid in the month after the money came in.</div>
+              When two people share a case, the amount is split equally (1/2).
+              {hasWork && " Work paid per piece is the number of pieces times the rate, split equally between the people on it."} Paid on the pay date above.</div>
           ) : (
             <div>The partner&apos;s share is the agreed percentage of the THB that came in for the students it referred, VAT included.
               Paid on the last day of the month after the money came in (27 December in December).</div>

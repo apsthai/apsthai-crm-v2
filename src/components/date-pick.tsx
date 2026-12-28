@@ -16,23 +16,24 @@ function years(around: number, extra?: number) {
 }
 
 // Day, month and year. `defaultValue` is "YYYY-MM-DD".
-export function DatePick({ name, defaultValue, label = "Date", className = "" }:
-  { name: string; defaultValue: string; label?: string; className?: string }) {
+export function DatePick({ name, defaultValue, label = "Date", className = "", onChange }:
+  { name: string; defaultValue: string; label?: string; className?: string; onChange?: (iso: string) => void }) {
   const [y0, m0, d0] = defaultValue.split("-").map(Number);
   const [y, setY] = useState(y0);
   const [m, setM] = useState(m0);
   const [d, setD] = useState(d0);
   const day = Math.min(d, daysIn(y, m));
+  const tell = (yy: number, mm: number, dd: number) => onChange?.(`${yy}-${pad(mm)}-${pad(Math.min(dd, daysIn(yy, mm)))}`);
   return (
     <span role="group" aria-label={label} className={`inline-flex gap-1 ${className}`}>
       <input type="hidden" name={name} value={`${y}-${pad(m)}-${pad(day)}`} />
-      <select aria-label={`${label}: day`} value={day} onChange={(e) => setD(Number(e.target.value))} className={sel}>
+      <select aria-label={`${label}: day`} value={day} onChange={(e) => { const n = Number(e.target.value); setD(n); tell(y, m, n); }} className={sel}>
         {Array.from({ length: daysIn(y, m) }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
       </select>
-      <select aria-label={`${label}: month`} value={m} onChange={(e) => setM(Number(e.target.value))} className={sel}>
+      <select aria-label={`${label}: month`} value={m} onChange={(e) => { const n = Number(e.target.value); setM(n); tell(y, n, d); }} className={sel}>
         {MONTHS.map((t, i) => <option key={t} value={i + 1}>{t}</option>)}
       </select>
-      <select aria-label={`${label}: year`} value={y} onChange={(e) => setY(Number(e.target.value))} className={sel}>
+      <select aria-label={`${label}: year`} value={y} onChange={(e) => { const n = Number(e.target.value); setY(n); tell(n, m, d); }} className={sel}>
         {years(y0).map((n) => <option key={n} value={n}>{n}</option>)}
       </select>
     </span>

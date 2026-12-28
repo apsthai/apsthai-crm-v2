@@ -1,4 +1,4 @@
-import { AppShell, Bar, Card, Tile } from "@/components/app-shell";
+import { AppShell, Bar, Card, Tile, TodayTabs } from "@/components/app-shell";
 import { getMe, seesAll } from "@/lib/auth";
 import { loadCycles, type CycleData } from "@/lib/cycle-data";
 import { cycleOf, cycleStarting, daysBetween, fmtDate, fmtLongDate, fmtMonth, fmtMonthShort, hourBangkok, todayBangkok } from "@/lib/dates";
@@ -38,6 +38,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return (
     <AppShell name={me.codename} active="/dashboard">
+      <TodayTabs active="/dashboard" />
       {fd ? (
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>

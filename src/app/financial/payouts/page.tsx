@@ -17,12 +17,13 @@ const one = <T,>(x: One<T>): T | null => (Array.isArray(x) ? x[0] ?? null : x);
 type LineRaw = {
   id: string; line_type: string; base_thb: number | null; share: number | null; amount: number; note: string | null;
   rule: One<{ method: string; value: number | null }>;
+  work: One<{ id: string; title: string | null; date: string; qty: number; rate: number; type: One<{ id: string; name: string; unit: string; cycle: string }> }>;
   kase: One<{ id: string; student: One<{ codename: string }> }>;
   pl: One<{ payment: One<{ invoice: One<{ id: string; invoice_no: string | null }> }> }>;
 };
 type PayoutRaw = {
   id: string; recipient_type: string; pay_date: string; status: string; total: number; paid_date: string | null; paid_amount: number | null;
-  note: string | null; staff: One<{ codename: string }>; partner: One<{ name: string }>; lines: LineRaw[];
+  note: string | null; staff: One<{ codename: string; leaving_date: string | null }>; partner: One<{ name: string }>; lines: LineRaw[];
 };
 
 const STATUS: Record<string, [string, string]> = {
@@ -31,15 +32,25 @@ const STATUS: Record<string, [string, string]> = {
   paid: ["Paid", "bg-emerald-50 text-emerald-700"],
 };
 
+// A round due on or after the leaving date is not paid.
+const forfeited = (p: PayoutRaw) => {
+  const left = one(p.staff)?.leaving_date;
+  return p.status !== "paid" && !!left && left <= p.pay_date;
+};
+
 export default async function PayoutsPage({ searchParams }: { searchParams: Promise<{ m?: string; ok?: string; err?: string }> }) {
   const { supabase: sb, me } = await getMe();
   if (!seesAll(me)) redirect("/dashboard");
   const sp = await searchParams;
   const today = todayBangkok();
 
-  const { data: scheds } = await sb.from("payout_schedules").select("period_start, pay_date, partner_pay_date")
-    .eq("cycle", "next_month").lte("period_start", monthStart(today)).order("period_start", { ascending: false });
-  const list = scheds ?? [];
+  const [{ data: scheds }, { data: ahead }] = await Promise.all([
+    sb.from("payout_schedules").select("period_start, pay_date, partner_pay_date").eq("cycle", "next_month").order("period_start", { ascending: false }),
+    sb.from("payouts").select("pay_date").gte("pay_date", today),
+  ]);
+  // Months up to now, and later ones that already have something in them (work logged for a later round).
+  const later = new Set((ahead ?? []).map((p) => p.pay_date as string));
+  const list = (scheds ?? []).filter((s) => s.period_start <= monthStart(today) || later.has(s.pay_date) || later.has(s.partner_pay_date));
   // Default: last month's money, which is checked this month.
   const want = /^\d{4}-\d{2}$/.test(sp.m ?? "") ? `${sp.m}-01` : addMonths(today, -1);
   const sched = list.find((s) => s.period_start === want) ?? list[0];
@@ -50,8 +61,9 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
 
   const { data, error } = await sb.from("payouts")
     .select(`id, recipient_type, pay_date, status, total, paid_date, paid_amount, note,
-      staff:staff!payouts_staff_id_fkey(codename), partner:partners(name),
+      staff:staff!payouts_staff_id_fkey(codename, leaving_date), partner:partners(name),
       lines:payout_lines(id, line_type, base_thb, share, amount, note, rule:payout_rules(method, value),
+        work:work_items(id, title, date, qty, rate, type:piece_types(id, name, unit, cycle)),
         kase:cases(id, student:students(codename)),
         pl:payment_lines(payment:payments(invoice:invoices(id, invoice_no))))`)
     .in("pay_date", [teamDate, partnerDate]).order("created_at");
@@ -60,9 +72,9 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
   const team = payouts.filter((p) => p.recipient_type === "staff" && p.pay_date === teamDate)
     .sort((a, b) => (one(a.staff)?.codename ?? "").localeCompare(one(b.staff)?.codename ?? ""));
   const partners = payouts.filter((p) => p.recipient_type === "partner" && p.pay_date === partnerDate);
-  const all = [...team, ...partners];
+  const all = [...team, ...partners].filter((p) => !forfeited(p));
   const step = !all.length ? 0 : all.every((p) => p.status === "paid") ? 3 : all.every((p) => p.status !== "draft") ? 2 : 1;
-  const sum = (ps: PayoutRaw[]) => ps.reduce((s, p) => s + Number(p.total), 0);
+  const sum = (ps: PayoutRaw[]) => ps.filter((p) => !forfeited(p)).reduce((s, p) => s + Number(p.total), 0);
 
   return (
     <AppShell active="/financial">
@@ -85,7 +97,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
         ))}
       </div>
 
-      <Group title={`Team · paid ${fmtDate(teamDate)}`} sub="5% of money in before VAT (or the service's own rate), split equally between the case's staff."
+      <Group title={`Team · paid ${fmtDate(teamDate)}`} sub="5% of money in before VAT (or the service's own rate), split equally between the case's staff, plus work paid per piece (Work log). All amounts are before WHT."
         total={sum(team)} payouts={team} period={period} kind="team" />
       <Group title={`Partners · paid ${fmtDate(partnerDate)}`} sub="Their % of the THB that came in, VAT included. Paid on the last day of the next month; in December, on 27 Dec."
         total={sum(partners)} payouts={partners} period={period} kind="partner" />
@@ -97,7 +109,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
         <div className="flex flex-wrap gap-2">
           <form action={refreshRound}><input type="hidden" name="period" value={period} /><Submit variant="ghost">Work out again</Submit></form>
           <PrintRound />
-          {all.some((p) => p.status === "draft") && (
+          {all.some((p) => p.status === "draft") && period <= monthStart(today) && (
             <form action={markRoundChecked}>
               <input type="hidden" name="period" value={period} />
               <input type="hidden" name="dates" value={`${teamDate},${partnerDate}`} />
@@ -126,9 +138,9 @@ function Group({ title, sub, total, payouts, period, kind }:
           <table className="w-full min-w-[760px] border-collapse text-sm">
             <thead>
               <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
-                <th className="border-b border-slate-200 px-4 py-2.5 font-semibold">{kind === "team" ? "Person" : "Partner"} · student</th>
-                <th className="border-b border-slate-200 px-4 py-2.5 font-semibold">Invoice</th>
-                <th className="border-b border-slate-200 px-4 py-2.5 text-right font-semibold">{kind === "team" ? "Before VAT" : "THB in"}</th>
+                <th className="border-b border-slate-200 px-4 py-2.5 font-semibold">{kind === "team" ? "Person" : "Partner"} · {kind === "team" ? "student or work" : "student"}</th>
+                <th className="border-b border-slate-200 px-4 py-2.5 font-semibold">{kind === "team" ? "Invoice or work" : "Invoice"}</th>
+                <th className="border-b border-slate-200 px-4 py-2.5 text-right font-semibold">{kind === "team" ? "Worked out on" : "THB in"}</th>
                 <th className="border-b border-slate-200 px-4 py-2.5 text-right font-semibold">Share</th>
                 <th className="border-b border-slate-200 px-4 py-2.5 text-right font-semibold">Amount</th>
                 <th className="border-b border-slate-200 px-4 py-2.5 font-semibold">Status</th>
@@ -137,7 +149,8 @@ function Group({ title, sub, total, payouts, period, kind }:
             <tbody>
               {payouts.map((p) => {
                 const who = kind === "team" ? one(p.staff)?.codename : one(p.partner)?.name;
-                const st = STATUS[p.status];
+                const no = forfeited(p);
+                const st = no ? ["Not paid", "bg-red-50 text-brand-red"] : STATUS[p.status];
                 return [
                   <tr key={p.id} className="bg-slate-50">
                     <td className="border-b border-slate-100 px-4 py-2.5 font-semibold">
@@ -147,12 +160,13 @@ function Group({ title, sub, total, payouts, period, kind }:
                     </td>
                     <td className="border-b border-slate-100 px-4 py-2.5 text-slate-500">{p.lines.length} {p.lines.length === 1 ? "line" : "lines"}</td>
                     <td className="border-b border-slate-100" /><td className="border-b border-slate-100" />
-                    <td className="border-b border-slate-100 px-4 py-2.5 text-right font-semibold">฿{n2(Number(p.total))}</td>
+                    <td className="border-b border-slate-100 px-4 py-2.5 text-right font-semibold"><span className={no ? "font-normal text-slate-500 line-through" : ""}>฿{n2(Number(p.total))}</span></td>
                     <td className="border-b border-slate-100 px-4 py-2.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${st[1]}`}>{st[0]}</span>
                         {p.status === "paid" && <span className="text-xs text-slate-500">{fmtDate(p.paid_date)} · ฿{n2(Number(p.paid_amount ?? p.total))}</span>}
-                        {p.status === "reviewed" && <PayForm payout={p} period={period} />}
+                        {no && <span className="text-xs text-slate-500">Left on {fmtDate(one(p.staff)?.leaving_date)}</span>}
+                        {p.status === "reviewed" && !no && <PayForm payout={p} period={period} />}
                       </div>
                     </td>
                   </tr>,
@@ -160,16 +174,19 @@ function Group({ title, sub, total, payouts, period, kind }:
                     const kase = one(l.kase);
                     const inv = one(one(one(l.pl)?.payment ?? null)?.invoice ?? null);
                     const rule = one(l.rule);
-                    const share = kind === "team"
+                    const work = one(l.work);
+                    const wt = one(work?.type ?? null);
+                    const share = work ? (Number(l.share) < 1 ? `split ${fmtShare(l.share)}` : "all") : kind === "team"
                       ? rule?.method === "percent" ? `${Number(rule.value)}% × ${fmtShare(l.share)}` : `fixed × ${fmtShare(l.share)}`
                       : `${round(Number(l.share ?? 0) * 100)}%`;
                     return (
                       <tr key={l.id}>
                         <td className="border-b border-slate-100 py-2 pr-4 pl-8">
-                          {kase ? <Link href={`/cases/${kase.id}`} className="text-navy hover:underline">{one(kase.student)?.codename}</Link> : l.note}
+                          {kase ? <Link href={`/cases/${kase.id}`} className="text-navy hover:underline">{one(kase.student)?.codename}</Link>
+                            : work && wt ? <Link href={`/work-log?t=${wt.id}&p=${work.date}`} className="text-navy hover:underline">{wt.name}{work.title ? `: ${work.title}` : ""}</Link> : l.note}
                         </td>
                         <td className="border-b border-slate-100 px-4 py-2 text-slate-600">
-                          {inv ? <Link href={`/financial/invoices/${inv.id}`} className="hover:underline">{inv.invoice_no}</Link> : l.line_type === "commission" ? "Stage" : ""}
+                          {inv ? <Link href={`/financial/invoices/${inv.id}`} className="hover:underline">{inv.invoice_no}</Link> : work && wt ? `${fmtDate(work.date)} · ${work.qty} × ฿${n2(Number(work.rate))}` : l.line_type === "commission" ? "Stage" : ""}
                         </td>
                         <td className="border-b border-slate-100 px-4 py-2 text-right text-slate-600">{l.base_thb != null ? `฿${n2(Number(l.base_thb))}` : ""}</td>
                         <td className="border-b border-slate-100 px-4 py-2 text-right text-slate-600">{share}</td>
