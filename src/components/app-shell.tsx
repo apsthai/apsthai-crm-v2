@@ -3,27 +3,29 @@ import Link from "next/link";
 import { cache } from "react";
 
 import { getMe, isViewer, seesAll } from "@/lib/auth";
-import { addDays, todayBangkok } from "@/lib/dates";
+import { todayBangkok } from "@/lib/dates";
+import { loadNeeds } from "@/lib/needs";
 import { IS_TEST } from "@/lib/supabase/config";
 import { Icon, type IconName } from "./icons";
 import { ReadOnlyGuard } from "./read-only-guard";
 
 // Pages that live under Today in the menu.
-const TODAY = ["/dashboard", "/reminders", "/approvals"];
+const TODAY = ["/dashboard", "/flight-deck", "/reminders", "/approvals", "/sent"];
 const isOn = (href: string, active: string) => (href === "/dashboard" ? TODAY : [href]).some((x) => active.startsWith(x));
 
-// What is waiting for this person. Staff: their own tasks late or due today. Admin and viewer: tasks more than 7 days
-// late, and successes waiting for approval.
+// The number on Today: this person's own work late or due today, work sent to them, new replies, and for Admin (and the
+// viewer) the lines of Needs you.
 export const getWaiting = cache(async () => {
   const { supabase, me } = await getMe();
-  const all = seesAll(me);
+  if (isViewer(me)) return (await loadNeeds()).length;
   const today = todayBangkok();
-  const tasks = supabase.from("tasks").select("id", { count: "exact", head: true }).is("done_at", null);
-  const [remind, approve] = await Promise.all([
-    all ? tasks.lt("due_date", addDays(today, -7)) : tasks.eq("assigned_to", me.id).lte("due_date", today),
-    all ? supabase.from("stage_updates").select("id", { count: "exact", head: true }).eq("approval", "pending") : Promise.resolve({ count: 0 }),
+  const [tasks, work, news, needs] = await Promise.all([
+    supabase.from("tasks").select("id", { count: "exact", head: true }).is("done_at", null).eq("assigned_to", me.id).lte("due_date", today),
+    supabase.from("sent_work").select("id", { count: "exact", head: true }).eq("to_id", me.id).is("done_at", null).is("cancelled_at", null).not("accepted_at", "is", null).lte("due_date", today),
+    supabase.rpc("work_waiting"),
+    loadNeeds(),
   ]);
-  return { reminders: remind.count ?? 0, approvals: approve.count ?? 0 };
+  return (tasks.count ?? 0) + (work.count ?? 0) + Number(news.data ?? 0) + needs.length;
 });
 
 // Work log is in the menu only for people who are in one of its types (the database decides which types a person sees).
@@ -40,8 +42,7 @@ const Count = ({ n }: { n: number }) => n ? <span className="rounded-full bg-nav
 export async function AppShell({ active, children }: { name?: string; active: string; children: React.ReactNode }) {
   const { me } = await getMe();
   const viewer = isViewer(me);
-  const [w, workLog] = await Promise.all([getWaiting(), hasWorkLog()]);
-  const waiting = w.reminders + w.approvals;
+  const [waiting, workLog] = await Promise.all([getWaiting(), hasWorkLog()]);
   const nav = [
     { href: "/dashboard", label: "Today", badge: waiting },
     { href: "/cases", label: "Cases" },
@@ -103,23 +104,16 @@ export async function AppShell({ active, children }: { name?: string; active: st
   );
 }
 
-// The pages under Today. Staff: their day and reminders. Admin and viewer: Flight Deck, reminders and approvals.
+// The pages under Today, for admin and viewer. Staff have one page, so no tabs.
 export async function TodayTabs({ active }: { active: string }) {
   const { me } = await getMe();
-  const all = seesAll(me);
-  const w = await getWaiting();
-  const tabs = [
-    { href: "/dashboard", label: all ? "Flight Deck" : "My day", n: 0 },
-    { href: "/reminders", label: "Reminders", n: w.reminders },
-    ...(all ? [{ href: "/approvals", label: "Approvals", n: w.approvals }] : []),
-  ];
+  if (!seesAll(me)) return null;
+  const tabs = [["/dashboard", "My day"], ["/flight-deck", "Flight Deck"]];
   return (
     <nav aria-label="Today" className="no-print flex flex-wrap gap-1 self-start rounded-lg bg-slate-200 p-1 text-sm">
-      {tabs.map((t) => (
-        <Link key={t.href} href={t.href} aria-current={active === t.href ? "page" : undefined}
-          className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 ${active === t.href ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>
-          {t.label}<Count n={t.n} />
-        </Link>
+      {tabs.map(([href, label]) => (
+        <Link key={href} href={href} aria-current={active === href ? "page" : undefined}
+          className={`rounded-md px-3 py-1.5 ${active === href ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>{label}</Link>
       ))}
     </nav>
   );

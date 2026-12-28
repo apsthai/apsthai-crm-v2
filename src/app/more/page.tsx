@@ -20,7 +20,7 @@ const card = "overflow-hidden rounded-xl border border-slate-200 bg-white";
 export default async function MorePage() {
   const { me } = await getMe();
   const office: Item[] = [
-    { href: "/dashboard", icon: "today", label: "Flight Deck", sub: "Targets, money, team" },
+    { href: "/flight-deck", icon: "today", label: "Flight Deck", sub: "Targets, money, team" },
     { href: "/financial", icon: "money", label: "Financial", sub: "To collect, invoices, payouts" },
     { href: "/admin", icon: "admin", label: "Admin", sub: "Staff, types, schools, services" },
   ];

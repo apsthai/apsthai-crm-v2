@@ -109,3 +109,50 @@ export async function loadFlightDeck(sb: SupabaseClient, today: string, cycle: C
     lights: { veryLate: ((tasks.data ?? []) as { due_date: string }[]).filter((t) => t.due_date < addDays(today, -7)).length, noConsent: active.filter((c) => !c.student?.pdpa_consent_date).length, approvals: pending.count ?? 0, overdue: overdue.length, noTask: active.filter((c) => !withTask.has(c.id)).length, quiet, stale, billSoon },
   };
 }
+
+// Forecast for six months and the pipeline by service.
+export async function loadOutlook(sb: SupabaseClient, today: string) {
+  const [rates, recv, weighted, cats] = await Promise.all([
+    sb.from("v_latest_rate").select("currency, rate_thb"),
+    sb.from("receivables").select("amount, currency, expected_date, payment_lines(amount)").in("status", ["expected", "invoiced", "partially_paid"]),
+    sb.from("v_cashflow").select("month, category_id, amount_thb, case_id, missing_rate").eq("kind", "weighted"),
+    sb.from("categories").select("id, name_en"),
+  ]);
+  for (const [n, r] of Object.entries({ rates, recv, weighted, cats })) fail(n, r.error);
+
+  const rate = new Map((rates.data ?? []).map((r) => [r.currency as string, Number(r.rate_thb)]));
+  let missingRate = false;
+
+  // Money still owed to us, in THB, net of part payments.
+  const owed = ((recv.data ?? []) as { amount: number; currency: string; expected_date: string; payment_lines: { amount: number }[] }[])
+    .map((r) => {
+      const left = Number(r.amount) - r.payment_lines.reduce((a, p) => a + Number(p.amount), 0);
+      const { thb, missing } = toTHB(left, r.currency, rate);
+      if (missing) missingRate = true;
+      return { thb, due: r.expected_date };
+    }).filter((r) => r.thb !== 0);
+
+  const w = (weighted.data ?? []) as { month: string; category_id: string; amount_thb: number; case_id: string; missing_rate: boolean }[];
+  if (w.some((r) => r.missing_rate)) missingRate = true;
+
+  // Six months from this month: confirmed (owed) and pipeline x probability.
+  const months = Array.from({ length: 6 }, (_, i) => addMonths(monthStart(today), i));
+  const forecast = months.map((m) => {
+    const next = addMonths(m, 1);
+    const confirmed = owed.filter((r) => r.due >= m && r.due < next).reduce((a, r) => a + r.thb, 0);
+    const pipeline = w.filter((r) => r.month >= m && r.month < next).reduce((a, r) => a + Number(r.amount_thb), 0);
+    return { month: m, confirmed, pipeline };
+  });
+
+  const catName = new Map((cats.data ?? []).map((c) => [c.id as string, c.name_en as string]));
+  const pipeByCat = new Map<string, { cases: Set<string>; thb: number }>();
+  for (const r of w) {
+    const g = pipeByCat.get(r.category_id) ?? { cases: new Set<string>(), thb: 0 };
+    g.cases.add(r.case_id); g.thb += Number(r.amount_thb); pipeByCat.set(r.category_id, g);
+  }
+  const pipeline = [...pipeByCat.entries()]
+    .map(([id, g]) => ({ name: catName.get(id) ?? "Other", cases: g.cases.size, thb: g.thb }))
+    .sort((a, b) => b.thb - a.thb);
+
+  return { missingRate, forecast, pipeline };
+}
