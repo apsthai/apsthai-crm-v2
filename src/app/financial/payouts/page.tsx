@@ -18,6 +18,7 @@ type LineRaw = {
   id: string; line_type: string; base_thb: number | null; share: number | null; amount: number; note: string | null;
   rule: One<{ method: string; value: number | null }>;
   work: One<{ id: string; title: string | null; date: string; qty: number; rate: number; type: One<{ id: string; name: string; unit: string; cycle: string }> }>;
+  activity_part: string | null; activity: One<{ id: string; name: string; closed_month: string | null; team_pct: number; supervisor_pct: number }>;
   kase: One<{ id: string; student: One<{ codename: string }> }>;
   pl: One<{ payment: One<{ receipt: One<{ receipt_no: string; date: string }>; invoice: One<{ id: string; invoice_no: string | null }> }> }>;
 };
@@ -64,6 +65,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
       staff:staff!payouts_staff_id_fkey(codename, leaving_date), partner:partners(name),
       lines:payout_lines(id, line_type, base_thb, share, amount, note, rule:payout_rules(method, value),
         work:work_items(id, title, date, qty, rate, type:piece_types(id, name, unit, cycle)),
+        activity_part, activity:activities(id, name, closed_month, team_pct, supervisor_pct),
         kase:cases(id, student:students(codename)),
         pl:payment_lines(payment:payments(receipt:receipts(receipt_no, date), invoice:invoices(id, invoice_no))))`)
     .in("pay_date", [teamDate, partnerDate]).order("created_at");
@@ -97,7 +99,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
         ))}
       </div>
 
-      <Group title={`Team · paid ${fmtDate(teamDate)}`} sub="5% of money in before VAT (or the service's own rate), split equally between the case's staff, plus work paid per piece (Work log). All amounts are before WHT."
+      <Group title={`Team · paid ${fmtDate(teamDate)}`} sub="5% of money in before VAT (or the service's own rate), split equally between the case's staff, plus work paid per piece (Work log) and shares of activities. All amounts are before WHT."
         total={sum(team)} payouts={team} period={period} kind="team" />
       <Group title={`Partners · paid ${fmtDate(partnerDate)}`} sub="Their % of the THB that came in, VAT included. Paid on the last day of the next month; in December, on 27 Dec."
         total={sum(partners)} payouts={partners} period={period} kind="partner" />
@@ -178,17 +180,19 @@ function Group({ title, sub, total, payouts, period, kind }:
                     const rule = one(l.rule);
                     const work = one(l.work);
                     const wt = one(work?.type ?? null);
-                    const share = work ? (Number(l.share) < 1 ? `split ${fmtShare(l.share)}` : "all") : kind === "team"
+                    const act = one(l.activity);
+                    const share = act ? (l.activity_part === "supervisor" ? `${Number(act.supervisor_pct)}%` : `${Number(act.team_pct)}% × ${fmtShare(l.share)}`) : work ? (Number(l.share) < 1 ? `split ${fmtShare(l.share)}` : "all") : kind === "team"
                       ? rule?.method === "percent" ? `${Number(rule.value)}% × ${fmtShare(l.share)}` : `fixed × ${fmtShare(l.share)}`
                       : `${round(Number(l.share ?? 0) * 100)}%`;
                     return (
                       <tr key={l.id}>
                         <td className="border-b border-slate-100 py-2 pr-4 pl-8">
                           {kase ? <Link href={`/cases/${kase.id}`} className="text-navy hover:underline">{one(kase.student)?.codename}</Link>
-                            : work && wt ? <Link href={`/work-log?t=${wt.id}&p=${work.date}`} className="text-navy hover:underline">{wt.name}{work.title ? `: ${work.title}` : ""}</Link> : l.note}
+                            : work && wt ? <Link href={`/work-log?t=${wt.id}&p=${work.date}`} className="text-navy hover:underline">{wt.name}{work.title ? `: ${work.title}` : ""}</Link>
+                            : act ? <Link href={`/activities/${act.id}`} className="text-navy hover:underline">{act.name}</Link> : l.note}
                         </td>
                         <td className="border-b border-slate-100 px-4 py-2 text-slate-600">
-                          {inv ? <Link href={`/financial/invoices/${inv.id}`} className="hover:underline">{inv.invoice_no}</Link> : rc ? <Link href={`/financial/money-in?m=${rc.date.slice(0, 7)}`} className="hover:underline">{rc.receipt_no}</Link> : work && wt ? `${fmtDate(work.date)} · ${work.qty} × ฿${n2(Number(work.rate))}` : l.line_type === "commission" ? "Stage" : ""}
+                          {inv ? <Link href={`/financial/invoices/${inv.id}`} className="hover:underline">{inv.invoice_no}</Link> : rc ? <Link href={`/financial/money-in?m=${rc.date.slice(0, 7)}`} className="hover:underline">{rc.receipt_no}</Link> : act ? `${l.activity_part === "supervisor" ? "Supervisor, of what is left" : "Team, of the profit"} · closed in ${fmtMonth(act.closed_month)}` : work && wt ? `${fmtDate(work.date)} · ${work.qty} × ฿${n2(Number(work.rate))}` : l.line_type === "commission" ? "Stage" : ""}
                         </td>
                         <td className="border-b border-slate-100 px-4 py-2 text-right text-slate-600">{l.base_thb != null ? `฿${n2(Number(l.base_thb))}` : ""}</td>
                         <td className="border-b border-slate-100 px-4 py-2 text-right text-slate-600">{share}</td>

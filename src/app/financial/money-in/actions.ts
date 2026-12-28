@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
 
 export type PartIn = {
-  kind: string; amount: number; invoice_id?: string; lines?: { receivable_id: string; amount: number }[]; case_id?: string | null; what?: string;
+  kind: string; amount: number; invoice_id?: string; lines?: { receivable_id: string; amount: number }[]; case_id?: string | null; activity_id?: string; what?: string;
 };
 export type ReceiptIn = { id: string | null; no: string; date: string; payer: string; amount: number; wht: number; parts: PartIn[] };
 

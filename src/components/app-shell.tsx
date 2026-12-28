@@ -45,6 +45,7 @@ export async function AppShell({ active, children }: { name?: string; active: st
   const nav = [
     { href: "/dashboard", label: "Today", badge: waiting },
     { href: "/cases", label: "Cases" },
+    { href: "/activities", label: "Activities" },
     ...(workLog ? [{ href: "/work-log", label: "Work log" }] : []),
     ...(seesAll(me) ? [{ href: "/financial", label: "Financial" }, { href: "/admin", label: "Admin" }] : []),
   ] as { href: string; label: string; badge?: number }[];

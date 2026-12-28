@@ -14,6 +14,7 @@ type Line = {
   id: string; line_type: string; base_thb: number | null; share: number | null; amount: number; note: string | null; created_at: string;
   rule: One<{ method: string; value: number | null }>;
   work: One<{ title: string | null; date: string; qty: number; rate: number; type: One<{ name: string }> }>;
+  activity_part: string | null; activity: One<{ name: string; closed_month: string | null; team_pct: number; supervisor_pct: number; type: One<{ name: string }> }>;
   kase: One<{ intake: string | null; student: One<{ codename: string }>; category: One<{ name_en: string }> }>;
   pl: One<{ payment: One<{ received_date: string; receipt: One<{ receipt_no: string }>; invoice: One<{ invoice_no: string | null }> }>;
     rv: One<{ school: One<{ name: string }>; app: One<{ product: One<{ school: One<{ name: string }> }> }> }> }>;
@@ -27,6 +28,7 @@ async function load(id: string) {
       staff:staff!payouts_staff_id_fkey(codename, firstname, lastname, leaving_date), partner:partners(name),
       lines:payout_lines(id, line_type, base_thb, share, amount, note, created_at, rule:payout_rules(method, value),
         work:work_items(title, date, qty, rate, type:piece_types(name)),
+        activity_part, activity:activities(name, closed_month, team_pct, supervisor_pct, type:activity_types(name)),
         kase:cases(intake, student:students(codename), category:categories(name_en)),
         pl:payment_lines(payment:payments(received_date, receipt:receipts(receipt_no), invoice:invoices(invoice_no)), rv:receivables(school:schools(name), app:applications(product:products(school:schools(name))))))`)
     .eq("id", id).maybeSingle();
@@ -60,7 +62,8 @@ export default async function PayoutSummary({ params }: { params: Promise<{ id: 
   const moneyMonth = sched?.period_start ?? addMonths(`${p.pay_date.slice(0, 7)}-01`, team ? -2 : -1);
   const left = one(p.staff as One<{ leaving_date: string | null }>)?.leaving_date;
   const notPaid = p.status !== "paid" && !!left && left <= p.pay_date;
-  const hasWork = lines.some((l) => l.work);
+  const hasAct = lines.some((l) => l.activity);
+  const hasWork = hasAct || lines.some((l) => l.work);
   const total = Number(p.total);
   const status = p.status === "paid" ? `Paid ${fmtDate(p.paid_date)} · ฿${n2(Number(p.paid_amount ?? total))}`
     : notPaid ? `Not paid: left on ${fmtDate(left)}` : p.status === "reviewed" ? `Checked · to be paid ${fmtDate(p.pay_date)}` : "Not checked yet (draft)";
@@ -127,19 +130,22 @@ export default async function PayoutSummary({ params }: { params: Promise<{ id: 
               const school = one(rv?.school ?? null)?.name ?? one(one(one(rv?.app ?? null)?.product ?? null)?.school ?? null)?.name;
               const rule = one(l.rule);
               const work = one(l.work);
-              const share = work ? (Number(l.share) < 1 ? `1/${Math.round(1 / Number(l.share))}` : "All") : team
+              const act = one(l.activity);
+              const part = (n: number | null) => (n && Number(n) < 1 ? ` × 1/${Math.round(1 / Number(n))}` : "");
+              const share = act ? (l.activity_part === "supervisor" ? `${Number(act.supervisor_pct)}%` : `${Number(act.team_pct)}%${part(l.share)}`) : work ? (Number(l.share) < 1 ? `1/${Math.round(1 / Number(l.share))}` : "All") : team
                 ? `${rule?.method === "percent" ? `${Number(rule.value)}%` : "Fixed"}${l.share && Number(l.share) < 1 ? ` × 1/${Math.round(1 / Number(l.share))}` : ""}`
                 : `${Math.round(Number(l.share ?? 0) * 10000) / 100}%`;
               return (
                 <tr key={l.id} style={{ background: i % 2 ? "#f9fafb" : "#fff" }}>
                   <td style={{ ...cell, textAlign: "center" }}>{i + 1}</td>
                   <td style={cell}>
-                    <div style={{ fontWeight: 600 }}>{one(k?.student ?? null)?.codename ?? one(work?.type ?? null)?.name ?? l.note}</div>
-                    <div style={{ color: "#6b7280" }}>{work ? work.title : [one(k?.category ?? null)?.name_en, school].filter(Boolean).join(" · ")}</div>
+                    <div style={{ fontWeight: 600 }}>{one(k?.student ?? null)?.codename ?? one(work?.type ?? null)?.name ?? act?.name ?? l.note}</div>
+                    <div style={{ color: "#6b7280" }}>{act ? one(act.type)?.name : work ? work.title : [one(k?.category ?? null)?.name_en, school].filter(Boolean).join(" · ")}</div>
                   </td>
                   <td style={cell}>
-                    <div>{one(pay?.invoice ?? null)?.invoice_no ?? one(pay?.receipt ?? null)?.receipt_no ?? (work ? `${work.qty} × ฿${n2(Number(work.rate))}` : l.line_type === "commission" ? "Stage done" : "")}</div>
+                    <div>{one(pay?.invoice ?? null)?.invoice_no ?? one(pay?.receipt ?? null)?.receipt_no ?? (act ? (l.activity_part === "supervisor" ? "Supervisor" : "Team share") : work ? `${work.qty} × ฿${n2(Number(work.rate))}` : l.line_type === "commission" ? "Stage done" : "")}</div>
                     {work && <div style={{ color: "#6b7280" }}>{fmtDate(work.date)}</div>}
+                    {act && <div style={{ color: "#6b7280" }}>Closed in {fmtMonth(act.closed_month)}</div>}
                     {pay && <div style={{ color: "#6b7280" }}>{fmtDate(pay.received_date)}</div>}
                   </td>
                   <td style={{ ...cell, textAlign: "right" }}>{l.base_thb != null ? n2(Number(l.base_thb)) : ""}</td>
@@ -165,7 +171,8 @@ export default async function PayoutSummary({ params }: { params: Promise<{ id: 
           {team ? (
             <div>Commission is a percentage of the money the school paid us, before VAT, counted in the month the money came in.
               When two people share a case, the amount is split equally (1/2).
-              {hasWork && " Work paid per piece is the number of pieces times the rate, split equally between the people on it."} Paid on the pay date above.</div>
+              {lines.some((l) => l.work) && " Work paid per piece is the number of pieces times the rate, split equally between the people on it."}
+              {hasAct && " For an activity, the team shares a percentage of its profit (money in before VAT, minus costs); a supervisor gets a percentage of what is left after the team."} Paid on the pay date above.</div>
           ) : (
             <div>The partner&apos;s share is the agreed percentage of the THB that came in for the students it referred, VAT included.
               Paid on the last day of the month after the money came in (27 December in December).</div>

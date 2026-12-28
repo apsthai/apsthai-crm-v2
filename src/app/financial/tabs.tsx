@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-const TABS = [["/financial", "To collect"], ["/financial/invoices", "Invoices"], ["/financial/money-in", "Money in"], ["/financial/payouts", "Payouts"], ["/financial/settings", "Settings"]];
+const TABS = [["/financial", "To collect"], ["/financial/invoices", "Invoices"], ["/financial/money-in", "Money in"], ["/financial/bills", "Supplier bills"], ["/financial/payouts", "Payouts"], ["/financial/settings", "Settings"]];
 
 export function FinHeader({ active, title = "Financial" }: { active: string; title?: string }) {
   return (

@@ -60,6 +60,18 @@ The database in Supabase was kept and is the source of truth.
 - Once the round is checked, only the number and the payer can change. Money that comes in late goes into the next open round.
 - Payments from before this page have no receipt.
 
+## Activities and supplier bills (Dec 2026)
+- "Activity" is the word, never "Project". Profit = money in without VAT minus costs. The team shares `team_pct` of it; a supervisor
+  (off unless ticked) gets `supervisor_pct` of what is left. A loss pays nothing. All the sums are in the view `activity_figures`;
+  `activity-form.tsx` repeats them only to show the shares while typing. Change both together.
+- Written only through `save_activity`, `close_activity`, `reopen_activity`, `delete_activity`, `save_supplier_bill`, `delete_supplier_bill`.
+- Money in comes only from receipts (`payments.activity_id`). Costs are typed as paid; with the VAT tick they count without VAT.
+  Supplier bill lines count in full, tax included, and are never copied into `activity_costs`.
+- Closing puts the shares into the payout rounds of that month (team) and quarter (supervisor). A closed activity, its receipts and its
+  bills are locked. It can be reopened until a round it is in is checked.
+- Staff outside an activity see its name, dates and people, never its money (`sees_activity`, `activity_list`).
+- A view does not lend its rights to run functions: never call a `public` function in an `analytics` view, `advisor_ro` cannot run it.
+
 ## Roles
 - `staff`: own cases. `admin`: everything. `viewer` (owner-approved 18 Nov 2026, for the advisor): sees every page admin sees,
   changes nothing, never sees contact details. In the database a restrictive policy on every table refuses any insert,
