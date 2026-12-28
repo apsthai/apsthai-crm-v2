@@ -5,17 +5,18 @@ import { DatePick } from "@/components/date-pick";
 import { Field, inputCls } from "@/components/fields";
 import { Flash } from "@/components/flash";
 import { Submit } from "@/components/submit";
-import { getMe, seesAll } from "@/lib/auth";
+import { getMe, notLeft, seesAll } from "@/lib/auth";
 import { addMonths, fmtDate, fmtMonth, monthStart, todayBangkok } from "@/lib/dates";
 import { n2 } from "@/lib/fin";
 import { markPaid, markRoundChecked, refreshRound } from "../actions";
 import { FinHeader } from "../tabs";
+import { CorrectionForm, type Fix } from "./correction";
 import { MonthSelect, PrintRound } from "./month-select";
 
 type One<T> = T | T[] | null;
 const one = <T,>(x: One<T>): T | null => (Array.isArray(x) ? x[0] ?? null : x);
 type LineRaw = {
-  id: string; line_type: string; base_thb: number | null; share: number | null; amount: number; note: string | null;
+  id: string; corrects_id: string | null; line_type: string; base_thb: number | null; share: number | null; amount: number; note: string | null;
   rule: One<{ method: string; value: number | null }>;
   work: One<{ id: string; title: string | null; date: string; qty: number; rate: number; type: One<{ id: string; name: string; unit: string; cycle: string }> }>;
   activity_part: string | null; activity: One<{ id: string; name: string; closed_month: string | null; team_pct: number; supervisor_pct: number }>;
@@ -33,13 +34,32 @@ const STATUS: Record<string, [string, string]> = {
   paid: ["Paid", "bg-emerald-50 text-emerald-700"],
 };
 
+// The corrections of a line, and the line behind a correction. Both can be in another round than the one on screen.
+type FixRow = { id: string; corrects_id: string; amount: number; note: string | null; payout: One<{ pay_date: string; status: string }> };
+type SourceRow = LineRaw & { payout: One<{ pay_date: string; staff: One<{ codename: string }>; partner: One<{ name: string }> }> };
+type Links = { month: string; canFix: boolean; fixes: Map<string, FixRow[]>; sources: Map<string, SourceRow> };
+const signed = (n: number) => `${n < 0 ? "−" : "+"}฿${n2(Math.abs(n))}`;
+
+const LINE = `id, corrects_id, line_type, base_thb, share, amount, note, rule:payout_rules(method, value),
+        work:work_items(id, title, date, qty, rate, type:piece_types(id, name, unit, cycle)),
+        activity_part, activity:activities(id, name, closed_month, team_pct, supervisor_pct),
+        kase:cases(id, student:students(codename)),
+        pl:payment_lines(payment:payments(receipt:receipts(receipt_no, date), invoice:invoices(id, invoice_no)))`;
+
+// What a line is for, in words.
+function lineName(l: LineRaw) {
+  const work = one(l.work);
+  return one(one(l.kase)?.student ?? null)?.codename
+    ?? (work ? `${one(work.type)?.name ?? "Work"}${work.title ? `: ${work.title}` : ""}` : one(l.activity)?.name ?? l.note ?? "");
+}
+
 // A round due on or after the leaving date is not paid.
 const forfeited = (p: PayoutRaw) => {
   const left = one(p.staff)?.leaving_date;
   return p.status !== "paid" && !!left && left <= p.pay_date;
 };
 
-export default async function PayoutsPage({ searchParams }: { searchParams: Promise<{ m?: string; ok?: string; err?: string }> }) {
+export default async function PayoutsPage({ searchParams }: { searchParams: Promise<{ m?: string; fix?: string; add?: string; ok?: string; err?: string }> }) {
   const { supabase: sb, me } = await getMe();
   if (!seesAll(me)) redirect("/dashboard");
   const sp = await searchParams;
@@ -63,14 +83,53 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
   const { data, error } = await sb.from("payouts")
     .select(`id, recipient_type, pay_date, status, total, paid_date, paid_amount, note,
       staff:staff!payouts_staff_id_fkey(codename, leaving_date), partner:partners(name),
-      lines:payout_lines(id, line_type, base_thb, share, amount, note, rule:payout_rules(method, value),
-        work:work_items(id, title, date, qty, rate, type:piece_types(id, name, unit, cycle)),
-        activity_part, activity:activities(id, name, closed_month, team_pct, supervisor_pct),
-        kase:cases(id, student:students(codename)),
-        pl:payment_lines(payment:payments(receipt:receipts(receipt_no, date), invoice:invoices(id, invoice_no))))`)
+      lines:payout_lines(${LINE})`)
     .in("pay_date", [teamDate, partnerDate]).order("created_at");
   if (error) throw new Error(error.message);
   const payouts = (data ?? []) as unknown as PayoutRaw[];
+  // Corrections of the lines on screen, and the lines that the corrections on screen belong to.
+  const lines = payouts.flatMap((p) => p.lines);
+  const srcIds = [...new Set(lines.flatMap((l) => l.corrects_id ?? []))];
+  const rootIds = [...new Set([...lines.filter((l) => !l.corrects_id).map((l) => l.id), ...srcIds])];
+  const [{ data: fixData }, { data: srcData }] = await Promise.all([
+    rootIds.length ? sb.from("payout_lines").select("id, corrects_id, amount, note, payout:payouts(pay_date, status)").in("corrects_id", rootIds).order("created_at") : Promise.resolve({ data: [] }),
+    srcIds.length ? sb.from("payout_lines").select(`${LINE}, payout:payouts(pay_date, staff:staff!payouts_staff_id_fkey(codename), partner:partners(name))`).in("id", srcIds) : Promise.resolve({ data: [] }),
+  ]);
+  const fixes = new Map<string, FixRow[]>();
+  for (const f of (fixData ?? []) as unknown as FixRow[]) fixes.set(f.corrects_id, [...(fixes.get(f.corrects_id) ?? []), f]);
+  const sources = new Map(((srcData ?? []) as unknown as SourceRow[]).map((x) => [x.id, x]));
+  const canFix = me.role === "admin";
+  const links: Links = { month: period.slice(0, 7), canFix, fixes, sources };
+
+  // The correction form, for a line on screen (?fix=) or for somebody who was left out (?add=1).
+  let fix: Fix | null = null;
+  let people: { value: string; label: string }[] = [];
+  const target = canFix && sp.fix ? lines.find((l) => l.id === sp.fix) : undefined;
+  if (target) {
+    const po = payouts.find((p) => p.lines.includes(target))!;
+    const who = one(po.staff)?.codename ?? one(po.partner)?.name ?? "";
+    const open = target.line_type === "adjustment" && po.status === "draft";
+    const root = target.corrects_id ? sources.get(target.corrects_id) : target;
+    if (open && !target.corrects_id) {
+      fix = { id: target.id, line: null, title: who, who, paid: 0, amount: Number(target.amount), reason: target.note ?? "", payDate: po.pay_date };
+    } else if (root) {
+      const own = fixes.get(root.id) ?? [];
+      const mine = own.find((f) => one(f.payout)?.status === "draft"); // one is waiting already: change that one
+      const { data: day } = mine ? { data: one(mine.payout)!.pay_date }
+        : await sb.rpc("next_correction_date", { p_type: po.recipient_type, p_after: one(sources.get(root.id)?.payout ?? null)?.pay_date ?? po.pay_date });
+      if (mine || po.status !== "draft") fix = {
+        id: mine?.id ?? null, line: root.id, title: lineName(root), who, payDate: day as string | null, reason: mine?.note ?? "", amount: mine ? Number(mine.amount) : null,
+        paid: Number(root.amount) + own.filter((f) => f !== mine).reduce((t, f) => t + Number(f.amount), 0),
+      };
+    }
+  } else if (canFix && sp.add) {
+    const [{ data: st }, { data: pa }] = await Promise.all([
+      sb.from("staff").select("id, codename").eq("active", true).or(notLeft(today)).order("codename"),
+      sb.from("partners").select("id, name").eq("active", true).order("name"),
+    ]);
+    people = [...(st ?? []).map((x) => ({ value: `staff:${x.id}`, label: x.codename as string })), ...(pa ?? []).map((x) => ({ value: `partner:${x.id}`, label: `Partner: ${x.name}` }))];
+    fix = { id: null, line: null, title: "", who: "", paid: 0, amount: null, reason: "", payDate: null };
+  }
   const team = payouts.filter((p) => p.recipient_type === "staff" && p.pay_date === teamDate)
     .sort((a, b) => (one(a.staff)?.codename ?? "").localeCompare(one(b.staff)?.codename ?? ""));
   const partners = payouts.filter((p) => p.recipient_type === "partner" && p.pay_date === partnerDate);
@@ -99,18 +158,21 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
         ))}
       </div>
 
-      <Group title={`Team · paid ${fmtDate(teamDate)}`} sub="5% of money in before VAT (or the service's own rate), split equally between the case's staff, plus work paid per piece (Work log) and shares of activities. All amounts are before WHT."
+      {fix && <CorrectionForm key={fix.id ?? fix.line ?? "add"} fix={fix} month={links.month} people={people} />}
+
+      <Group links={links} title={`Team · paid ${fmtDate(teamDate)}`} sub="5% of money in before VAT (or the service's own rate), split equally between the case's staff, plus work paid per piece (Work log), shares of activities and corrections of earlier rounds. All amounts are before WHT."
         total={sum(team)} payouts={team} period={period} kind="team" />
-      <Group title={`Partners · paid ${fmtDate(partnerDate)}`} sub="Their % of the THB that came in, VAT included. Paid on the last day of the next month; in December, on 27 Dec."
+      <Group links={links} title={`Partners · paid ${fmtDate(partnerDate)}`} sub="Their % of the THB that came in, VAT included. Paid on the last day of the next month; in December, on 27 Dec."
         total={sum(partners)} payouts={partners} period={period} kind="partner" />
 
       <section className="no-print flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4">
         <p className="flex-[1_1_420px] text-[13px] text-slate-500">
-          Checking locks the amounts for this round. Money that comes in later goes to the next round. After you transfer, mark each person paid with the real date and amount.
+          Checking locks the amounts for this round. Money that comes in later goes to the next round. To change something after that, use Correct on its line: the difference goes to the next round. After you transfer, mark each person paid with the real date and amount.
         </p>
         <div className="flex flex-wrap gap-2">
           <form action={refreshRound}><input type="hidden" name="period" value={period} /><Submit variant="ghost">Work out again</Submit></form>
           <PrintRound />
+          {canFix && <Link href={`/financial/payouts?m=${links.month}&add=1#correct`} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-navy hover:border-navy">+ Add a correction</Link>}
           {all.some((p) => p.status === "draft") && period <= monthStart(today) && (
             <form action={markRoundChecked}>
               <input type="hidden" name="period" value={period} />
@@ -124,8 +186,8 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
   );
 }
 
-function Group({ title, sub, total, payouts, period, kind }:
-  { title: string; sub: string; total: number; payouts: PayoutRaw[]; period: string; kind: "team" | "partner" }) {
+function Group({ links, title, sub, total, payouts, period, kind }:
+  { links: Links; title: string; sub: string; total: number; payouts: PayoutRaw[]; period: string; kind: "team" | "partner" }) {
   return (
     <section className="rounded-xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-5 pt-4 pb-2">
@@ -133,7 +195,7 @@ function Group({ title, sub, total, payouts, period, kind }:
           <h2 className="text-base font-semibold text-slate-900">{title}</h2>
           <p className="mt-0.5 text-[13px] text-slate-500">{sub}</p>
         </div>
-        <span className="text-base font-semibold">฿{n2(total)}</span>
+        <span className="text-base font-semibold">{baht(total)}</span>
       </div>
       {payouts.length === 0 ? <p className="px-5 pb-5 text-sm text-slate-500">Nothing in this round.</p> : (
         <div className="overflow-x-auto">
@@ -162,12 +224,13 @@ function Group({ title, sub, total, payouts, period, kind }:
                     </td>
                     <td className="border-b border-slate-100 px-4 py-2.5 text-slate-500">{p.lines.length} {p.lines.length === 1 ? "line" : "lines"}</td>
                     <td className="border-b border-slate-100" /><td className="border-b border-slate-100" />
-                    <td className="border-b border-slate-100 px-4 py-2.5 text-right font-semibold"><span className={no ? "font-normal text-slate-500 line-through" : ""}>฿{n2(Number(p.total))}</span></td>
+                    <td className="border-b border-slate-100 px-4 py-2.5 text-right font-semibold whitespace-nowrap"><span className={no ? "font-normal text-slate-500 line-through" : ""}>{baht(Number(p.total))}</span></td>
                     <td className="border-b border-slate-100 px-4 py-2.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${st[1]}`}>{st[0]}</span>
                         {p.status === "paid" && <span className="text-xs text-slate-500">{fmtDate(p.paid_date)} · ฿{n2(Number(p.paid_amount ?? p.total))}</span>}
                         {no && <span className="text-xs text-slate-500">Left on {fmtDate(one(p.staff)?.leaving_date)}</span>}
+                        {!no && Number(p.total) < 0 && <span className="text-xs font-medium text-amber-800">Below 0: make the correction smaller before checking</span>}
                         {p.status === "reviewed" && !no && <PayForm payout={p} period={period} />}
                       </div>
                     </td>
@@ -181,7 +244,12 @@ function Group({ title, sub, total, payouts, period, kind }:
                     const work = one(l.work);
                     const wt = one(work?.type ?? null);
                     const act = one(l.activity);
-                    const share = act ? (l.activity_part === "supervisor" ? `${Number(act.supervisor_pct)}%` : `${Number(act.team_pct)}% × ${fmtShare(l.share)}`) : work ? (Number(l.share) < 1 ? `split ${fmtShare(l.share)}` : "all") : kind === "team"
+                    const src = l.corrects_id ? links.sources.get(l.corrects_id) : undefined;
+                    const own = links.fixes.get(l.id) ?? [];
+                    const adjust = l.line_type === "adjustment";
+                    // Open: change the correction itself. Checked or paid: correct it in the next round.
+                    const fixLabel = !links.canFix || no ? null : p.status === "draft" ? (adjust ? "Edit" : null) : own.some((f) => one(f.payout)?.status === "draft") ? "Edit correction" : "Correct";
+                    const share = adjust ? "" : act ? (l.activity_part === "supervisor" ? `${Number(act.supervisor_pct)}%` : `${Number(act.team_pct)}% × ${fmtShare(l.share)}`) : work ? (Number(l.share) < 1 ? `split ${fmtShare(l.share)}` : "all") : kind === "team"
                       ? rule?.method === "percent" ? `${Number(rule.value)}% × ${fmtShare(l.share)}` : `fixed × ${fmtShare(l.share)}`
                       : `${round(Number(l.share ?? 0) * 100)}%`;
                     return (
@@ -189,15 +257,19 @@ function Group({ title, sub, total, payouts, period, kind }:
                         <td className="border-b border-slate-100 py-2 pr-4 pl-8">
                           {kase ? <Link href={`/cases/${kase.id}`} className="text-navy hover:underline">{one(kase.student)?.codename}</Link>
                             : work && wt ? <Link href={`/work-log?t=${wt.id}&p=${work.date}`} className="text-navy hover:underline">{wt.name}{work.title ? `: ${work.title}` : ""}</Link>
-                            : act ? <Link href={`/activities/${act.id}`} className="text-navy hover:underline">{act.name}</Link> : l.note}
+                            : act ? <Link href={`/activities/${act.id}`} className="text-navy hover:underline">{act.name}</Link>
+                            : adjust ? <><b className="font-medium">Correction{src ? `: ${lineName(src)}` : ""}</b><div className="max-w-96 text-[13px] text-slate-500">{l.note}</div></> : l.note}
+                          {own.map((f) => <div key={f.id} className="text-[13px] text-slate-500">Corrected {signed(Number(f.amount))} in the round paid {fmtDate(one(f.payout)?.pay_date)}</div>)}
                         </td>
                         <td className="border-b border-slate-100 px-4 py-2 text-slate-600">
-                          {inv ? <Link href={`/financial/invoices/${inv.id}`} className="hover:underline">{inv.invoice_no}</Link> : rc ? <Link href={`/financial/money-in?m=${rc.date.slice(0, 7)}`} className="hover:underline">{rc.receipt_no}</Link> : act ? `${l.activity_part === "supervisor" ? "Supervisor, of what is left" : "Team, of the profit"} · closed in ${fmtMonth(act.closed_month)}` : work && wt ? `${fmtDate(work.date)} · ${work.qty} × ฿${n2(Number(work.rate))}` : l.line_type === "commission" ? "Stage" : ""}
+                          {inv ? <Link href={`/financial/invoices/${inv.id}`} className="hover:underline">{inv.invoice_no}</Link> : rc ? <Link href={`/financial/money-in?m=${rc.date.slice(0, 7)}`} className="hover:underline">{rc.receipt_no}</Link> : act ? `${l.activity_part === "supervisor" ? "Supervisor, of what is left" : "Team, of the profit"} · closed in ${fmtMonth(act.closed_month)}` : work && wt ? `${fmtDate(work.date)} · ${work.qty} × ฿${n2(Number(work.rate))}` : src ? `Round paid ${fmtDate(one(src.payout)?.pay_date)}: ฿${n2(Number(src.amount))}` : l.line_type === "commission" ? "Stage" : ""}
                         </td>
                         <td className="border-b border-slate-100 px-4 py-2 text-right text-slate-600">{l.base_thb != null ? `฿${n2(Number(l.base_thb))}` : ""}</td>
-                        <td className="border-b border-slate-100 px-4 py-2 text-right text-slate-600">{share}</td>
-                        <td className="border-b border-slate-100 px-4 py-2 text-right">฿{n2(Number(l.amount))}</td>
-                        <td className="border-b border-slate-100" />
+                        <td className="border-b border-slate-100 px-4 py-2 text-right whitespace-nowrap text-slate-600">{share}</td>
+                        <td className="border-b border-slate-100 px-4 py-2 text-right whitespace-nowrap">{adjust ? signed(Number(l.amount)) : `฿${n2(Number(l.amount))}`}</td>
+                        <td className="border-b border-slate-100 px-4 py-2">
+                          {fixLabel && <Link href={`/financial/payouts?m=${links.month}&fix=${l.id}#correct`} aria-label={`${fixLabel}: ${who}, ${lineName(l)}`} className="no-print text-xs text-navy hover:underline">{fixLabel}</Link>}
+                        </td>
                       </tr>
                     );
                   }),
@@ -211,6 +283,7 @@ function Group({ title, sub, total, payouts, period, kind }:
   );
 }
 
+const baht = (n: number) => `${n < 0 ? "−" : ""}฿${n2(Math.abs(n))}`;
 const round = (n: number) => Math.round(n * 100) / 100;
 function fmtShare(s: number | null) {
   const n = s ? Math.round(1 / Number(s)) : 1;

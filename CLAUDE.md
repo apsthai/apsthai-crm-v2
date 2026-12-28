@@ -73,6 +73,12 @@ The database in Supabase was kept and is the source of truth.
 - Staff outside an activity see its name, dates and people, never its money (`sees_activity`, `activity_list`).
 - A view does not lend its rights to run functions: never call a `public` function in an `analytics` view, `advisor_ro` cannot run it.
 
+## Corrections (Dec 2026)
+- A checked or paid round is never edited. The difference goes into the next open round as an `adjustment` line with a reason
+  (`payout_lines.corrects_id` is the line it corrects; empty for somebody who was left out). Written only through `save_correction` /
+  `delete_correction`; the database works out the difference and the round.
+- A round whose total is below 0 cannot be checked: the rest is taken off in a later round.
+
 ## Roles
 - `staff`: own cases. `admin`: everything. `viewer` (owner-approved 18 Nov 2026, for the advisor): sees every page admin sees,
   changes nothing, never sees contact details. In the database a restrictive policy on every table refuses any insert,

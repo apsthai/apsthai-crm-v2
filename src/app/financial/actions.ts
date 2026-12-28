@@ -202,6 +202,27 @@ export async function markPaid(fd: FormData) {
   back(`/financial/payouts?m=${period.slice(0, 7)}`, error);
 }
 
+// An item that is already checked or paid stays as it is: the difference goes into the next open round. The database works it out.
+export async function saveCorrection(_: string | null, fd: FormData): Promise<string | null> {
+  const sb = await admin();
+  const line = s(fd, "line");
+  const [kind, who] = (s(fd, "who") ?? ":").split(":");
+  const amount = Number((s(fd, "amount") ?? "").replace(/[,\s]/g, "").replace("−", "-"));
+  if (!s(fd, "amount") || !Number.isFinite(amount)) return "Type the amount as a number";
+  const { error } = await sb.rpc("save_correction", {
+    p_id: s(fd, "id"), p_line: line, p_staff: kind === "staff" ? who : null, p_partner: kind === "partner" ? who : null,
+    p_right: line ? amount : null, p_amount: line ? null : amount, p_reason: s(fd, "reason"),
+  });
+  if (error) return error.message;
+  back(`/financial/payouts?m=${s(fd, "month")}`);
+}
+
+export async function deleteCorrection(fd: FormData) {
+  const sb = await admin();
+  const { error } = await sb.rpc("delete_correction", { p_id: s(fd, "id") });
+  back(`/financial/payouts?m=${s(fd, "month")}`, error);
+}
+
 // ---------- Settings
 
 export async function saveSettings(fd: FormData) {
