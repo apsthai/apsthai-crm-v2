@@ -4,20 +4,27 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
+import { fmtDate } from "@/lib/dates";
+import { Leaving, type LeavingInfo } from "./leaving";
 import { LoginActions } from "./login-actions";
 import { DeleteButton } from "@/components/delete-button";
 import { addStaff, deleteStaff, saveKpi, updateStaff } from "./staff-actions";
 
 export type StaffRow = {
   id: string; codename: string; firstname: string | null; lastname: string | null; username: string; role: string;
-  org: string; employment: string; handles_cases: boolean; active: boolean; auth_user_id: string | null; kpi: number | null; canDelete: boolean;
+  org: string; employment: string; handles_cases: boolean; active: boolean; auth_user_id: string | null; kpi: number | null; canDelete: boolean; leaving: LeavingInfo;
 };
 const TYPE: Record<string, string> = { full_time: "Full-time", part_time: "Part-time" };
 const cycleLabel = (c: string) => `${c.slice(0, 4)}-${String((Number(c.slice(0, 4)) + 1) % 100).padStart(2, "0")}`;
 
-export function StaffTable({ rows, cycle, cycles, meId }: { rows: StaffRow[]; cycle: string; cycles: string[]; meId: string }) {
+export function StaffTable({ rows: all, cycle, cycles, meId, today, edit }:
+  { rows: StaffRow[]; cycle: string; cycles: string[]; meId: string; today: string; edit?: string }) {
   const router = useRouter();
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(edit ?? null);
+  const hasLeft = (r: StaffRow) => !!r.leaving.leaving_date && r.leaving.leaving_date <= today;
+  const [showLeft, setShowLeft] = useState(false);
+  const rows = all.filter((r) => showLeft || !hasLeft(r) || r.id === editing);
+  const takers = all.filter((r) => r.active && r.handles_cases && r.role !== "viewer" && !r.leaving.leaving_date);
   return (
     <section className="rounded-xl border border-slate-200 bg-white">
       <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-3">
@@ -28,19 +35,26 @@ export function StaffTable({ rows, cycle, cycles, meId }: { rows: StaffRow[]; cy
             Staff sign in with their username; a new password is shown to you once.
           </p>
         </div>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        {all.some(hasLeft) && (
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            <input type="checkbox" checked={showLeft} onChange={(e) => setShowLeft(e.target.checked)} className="size-4" />Show people who have left
+          </label>
+        )}
         <label className="flex items-center gap-2 text-sm text-slate-600">Cycle
           <select value={cycle.slice(0, 4)} onChange={(e) => router.push(`/admin/staff?cycle=${e.target.value}`)}
             className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
             {cycles.map((c) => <option key={c} value={c.slice(0, 4)}>{cycleLabel(c)}</option>)}
           </select>
         </label>
+        </div>
       </div>
       <form id="kpi-form" action={saveKpi}><input type="hidden" name="cycle" value={cycle} /></form>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[860px] border-collapse text-sm">
+        <table className="w-full min-w-[960px] border-collapse text-sm">
           <thead>
             <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
-              {["Name", "Company", "Type", "Handles cases", "KPI points", "Login", ""].map((h, i) => (
+              {["Name", "Company", "Type", "Handles cases", "KPI points", "Login", "Leaving date", ""].map((h, i) => (
                 <th key={i} className={`border-b border-slate-200 px-4 py-2.5 font-semibold ${i === 4 ? "text-right" : ""}`}>{h}</th>
               ))}
             </tr>
@@ -48,7 +62,7 @@ export function StaffTable({ rows, cycle, cycles, meId }: { rows: StaffRow[]; cy
           <tbody>
             {rows.map((r) => {
               const open = editing === r.id;
-              const login = !r.auth_user_id ? ["No login", "bg-slate-100 text-slate-600"]
+              const login = hasLeft(r) ? ["Left", "bg-slate-100 text-slate-600"] : !r.auth_user_id ? ["No login", "bg-slate-100 text-slate-600"]
                 : r.active ? ["Can sign in", "bg-emerald-50 text-emerald-700"] : ["Switched off", "bg-red-50 text-brand-red"];
               return [
                 <tr key={r.id} className={open ? "bg-slate-50" : ""}>
@@ -68,6 +82,9 @@ export function StaffTable({ rows, cycle, cycles, meId }: { rows: StaffRow[]; cy
                   <td className="border-b border-slate-100 px-4 py-2.5">
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${login[1]}`}>{login[0]}</span>
                   </td>
+                  <td className="border-b border-slate-100 px-4 py-2.5 whitespace-nowrap">
+                    {r.leaving.leaving_date ? <span className="rounded-full bg-navy-50 px-2 py-0.5 text-xs font-semibold text-navy">{fmtDate(r.leaving.leaving_date)}</span> : "-"}
+                  </td>
                   <td className="border-b border-slate-100 px-4 py-2.5 text-right">
                     <button type="button" onClick={() => setEditing(open ? null : r.id)} aria-expanded={open}
                       className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy">{open ? "Close" : "Edit"}</button>
@@ -75,7 +92,8 @@ export function StaffTable({ rows, cycle, cycles, meId }: { rows: StaffRow[]; cy
                 </tr>,
                 open && (
                   <tr key={`${r.id}-edit`} className="bg-slate-50">
-                    <td colSpan={7} className="border-b border-slate-200 px-4 pt-1 pb-4">
+                    <td colSpan={8} className="border-b border-slate-200 px-4 pt-1 pb-4">
+                      <div className="flex flex-col gap-3">
                       <div className="flex flex-wrap items-start gap-x-6 gap-y-4 rounded-lg border border-slate-200 bg-white p-4">
                         <form action={updateStaff} className="grid min-w-0 flex-[999_1_520px] gap-3 sm:grid-cols-3">
                           <input type="hidden" name="id" value={r.id} />
@@ -108,11 +126,13 @@ export function StaffTable({ rows, cycle, cycles, meId }: { rows: StaffRow[]; cy
                           <LoginActions staffId={r.id} username={r.username} hasLogin={!!r.auth_user_id} active={r.active} isMe={r.id === meId} />
                           {r.canDelete && (
                             <div className="mt-2 border-t border-slate-100 pt-3">
-                              <span className="mb-1.5 block text-[13px] text-slate-500">Added by mistake? No login, no cases and no team yet.</span>
+                              <span className="mb-1.5 block text-[13px] text-slate-500">Added by mistake? No login, no cases, no team and no list yet.</span>
                               <DeleteButton action={deleteStaff} fields={{ id: r.id }} label="Delete this person" question={`Delete ${r.codename}?`} />
                             </div>
                           )}
                         </div>
+                      </div>
+                      {r.id !== meId && <Leaving key={r.leaving.leaving_date ?? "stay"} id={r.id} name={r.codename} info={r.leaving} today={today} takers={takers.filter((t) => t.id !== r.id)} />}
                       </div>
                     </td>
                   </tr>

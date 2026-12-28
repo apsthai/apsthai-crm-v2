@@ -1,3 +1,4 @@
+import { notLeft } from "@/lib/auth";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, addMonths, daysBetween, fmtMonth, monthStart } from "@/lib/dates";
 import { toTHB } from "@/lib/money";
@@ -112,11 +113,11 @@ export async function loadAdmin(sb: SupabaseClient, today: string, cycle: Cycle)
     sb.from("payments").select("received_date, received_thb, vat_thb, wht_thb, revenue_ex_vat").gte("received_date", cycle.start).lte("received_date", cycle.end),
     sb.from("v_cashflow").select("month, category_id, amount_thb, case_id, missing_rate").eq("kind", "weighted"),
     sb.from("categories").select("id, name_en, sort_order"),
-    sb.from("payouts").select("pay_date, total, status").in("status", ["draft", "reviewed"]).order("pay_date"),
+    sb.from("payouts").select("pay_date, total, status, staff:staff!payouts_staff_id_fkey(leaving_date)").in("status", ["draft", "reviewed"]).order("pay_date"),
     sb.from("stage_updates").select("id, case:cases(category:categories(name_en))").eq("approval", "pending"),
     sb.from("cases").select("id, overall_status, intake"),
     sb.from("tasks").select("case_id, assigned_to, due_date").is("done_at", null),
-    sb.from("staff").select("id, codename, employment").eq("active", true).eq("handles_cases", true).order("codename"),
+    sb.from("staff").select("id, codename, employment").eq("active", true).eq("handles_cases", true).or(notLeft(today)).order("codename"),
     sb.from("case_staff").select("case_id, staff_id, end_date"),
     sb.from("points_ledger").select("staff_id, points").gte("date", cycle.start).lte("date", cycle.end),
     sb.from("kpi_targets").select("staff_id, points").eq("cycle_start", cycle.start),
@@ -172,7 +173,9 @@ export async function loadAdmin(sb: SupabaseClient, today: string, cycle: Cycle)
     .sort((a, b) => b.thb - a.thb);
 
   // Payout round: the earliest pay date that is not paid yet.
-  const openPayouts = (payouts.data ?? []) as { pay_date: string; total: number; status: string }[];
+  // A round due after someone left is never paid, so it is not waiting.
+  const openPayouts = ((payouts.data ?? []) as unknown as { pay_date: string; total: number; status: string; staff: { leaving_date: string | null } | null }[])
+    .filter((p) => !p.staff?.leaving_date || p.pay_date < p.staff.leaving_date);
   const nextPay = openPayouts[0]?.pay_date;
   const round = nextPay ? openPayouts.filter((p) => p.pay_date === nextPay) : [];
 

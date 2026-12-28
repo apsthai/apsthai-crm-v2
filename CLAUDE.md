@@ -19,6 +19,13 @@ The database in Supabase was kept and is the source of truth.
 - Supabase project `apsthai-crm-sg` (`qnfenbetcdqwcrlvwffr`, Singapore). Schema in `public`; the v1 tables sit in `legacy` and are not used.
 - Hosting: Vercel, region `sin1` (next to the database).
 
+## Test copy (28 Dec 2026)
+- Supabase branch "test" (`jriptmdzjtynfqfrsokm`): sample data only, never real students. Every Vercel preview and local run
+  uses it; only the production build (`VERCEL_ENV=production`) uses the live database. See `src/lib/supabase/config.ts`.
+- New work goes to the test copy first. The owner tries it there and says yes before the migration runs on the live
+  database and the pull request is merged. Run the migration first, then merge.
+- Migrations from 28 Dec 2026 on are kept in `supabase/migrations`; the earlier ones are only in the live database.
+
 ## Auth (owner's decision)
 - Staff sign in with a username, no email. Supabase Auth gets `<username>@crm.apsthai.local`; no email is ever sent.
 - Logins are created and reset by an admin through the `admin-users` Edge Function. The service role key lives only there.
@@ -31,6 +38,16 @@ The database in Supabase was kept and is the source of truth.
 - Change the schema only with a new Supabase migration. Every table has a ChangeLog trigger; keep it.
 - "Today" is Asia/Bangkok: `today_bangkok()` in SQL.
 - Students are often under 18 (PDPA). Never commit real data or exports, never log personal data.
+
+## Types, Work log and leaving (Dec 2026)
+- Activity types and piece types (rates, usual people) are lists the owner edits in Admin, Types. Never hard code them.
+- The date decides the rate of a Work log item; nobody types it there, not even admin (owner, 28 Dec 2026). New price = new rate in Types.
+- Staff see a type only when they are in it (usual person, on an item, or added one); with no type there is no Work log in their menu.
+  The database decides (`my_piece_types`). On an item the team picks only from the usual people; admin can add anybody.
+- Work log items are written only through `save_work_item` / `delete_work_item`. They keep their own rate and people, go
+  straight into a payout round, and lock once that round is checked. A rate used by an item is locked: add a new one.
+- `staff.leaving_date` is the first day a person no longer works. Everything follows from it: no access, no new work, and
+  a round whose pay day is on or after it is shown but never paid. Use `notLeft(today)` in every list of people to pick.
 
 ## Roles
 - `staff`: own cases. `admin`: everything. `viewer` (owner-approved 18 Nov 2026, for the advisor): sees every page admin sees,

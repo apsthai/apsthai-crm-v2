@@ -25,3 +25,6 @@ export const getMe = cache(async () => {
 // Admin and viewer see every page; only admin changes things there. A viewer (the organisation's advisor) changes nothing.
 export const seesAll = (me: Me) => me.role === "admin" || me.role === "viewer";
 export const isViewer = (me: Me) => me.role === "viewer";
+
+// People who can still be given work today: no leaving date, or one that has not come yet.
+export const notLeft = (today: string) => `leaving_date.is.null,leaving_date.gt.${today}`;

@@ -1,5 +1,6 @@
 // The parts of the Flight Deck about today (not about a cycle). Read only: it adds nothing to the database.
 // The cycle parts (where are we, team against KPI) come from loadCycles in lib/cycle-data.
+import { notLeft } from "@/lib/auth";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addDays, addMonths, daysBetween, monthStart } from "@/lib/dates";
 import { toTHB } from "@/lib/money";
@@ -27,7 +28,7 @@ export async function loadFlightDeck(sb: SupabaseClient, today: string, cycle: C
     sb.from("stage_updates").select("id", { count: "exact", head: true }).eq("approval", "pending"),
     sb.from("v_case_progress").select("case_id, furthest_stage_en"),
     sb.from("v_cashflow").select("case_id, amount_thb").eq("kind", "weighted"),
-    sb.from("staff").select("id, codename").eq("active", true).eq("handles_cases", true),
+    sb.from("staff").select("id, codename").eq("active", true).eq("handles_cases", true).or(notLeft(today)),
     sb.from("case_staff").select("case_id, staff_id").is("end_date", null),
     sb.from("kpi_targets").select("staff_id, points").eq("cycle_start", cycle.start),
     sb.from("tasks").select("case_id, due_date").is("done_at", null),

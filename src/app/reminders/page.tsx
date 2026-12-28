@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { AppShell, Card, Tile } from "@/components/app-shell";
+import { AppShell, Card, Tile, TodayTabs } from "@/components/app-shell";
 import { DatePick } from "@/components/date-pick";
 import { inputCls } from "@/components/fields";
 import { Flash } from "@/components/flash";
 import { Submit } from "@/components/submit";
-import { getMe, seesAll } from "@/lib/auth";
+import { getMe, notLeft, seesAll } from "@/lib/auth";
 import { addDays, daysBetween, fmtDate, fmtMonth, todayBangkok } from "@/lib/dates";
 import { addNextTask, doneTask, moveTask } from "./actions";
 
@@ -25,7 +25,7 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
   const soon = addDays(today, 7);
 
   const [staffRes, taskRes, caseRes, linkRes, progRes, upRes, openRes] = await Promise.all([
-    sb.from("staff").select("id, codename").eq("active", true).eq("handles_cases", true).order("codename"),
+    sb.from("staff").select("id, codename").eq("active", true).eq("handles_cases", true).or(notLeft(today)).order("codename"),
     sb.from("tasks").select("id, title, due_date, assigned_to, case:cases(id, intake, overall_status, updated_at, student:students(codename), category:categories(name_en))")
       .is("done_at", null).lte("due_date", soon).order("due_date"),
     sb.from("cases").select("id, intake, overall_status, updated_at, student:students(codename), category:categories(name_en)").in("overall_status", ACTIVE),
@@ -105,6 +105,7 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
 
   return (
     <AppShell active="/reminders">
+      <TodayTabs active="/reminders" />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold text-slate-900">Reminders</h1>

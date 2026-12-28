@@ -73,3 +73,17 @@ export async function deleteStaff(fd: FormData) {
   const { error } = await sb.from("staff").delete().eq("id", id);
   back("/admin/staff", inUse(error, "This person"));
 }
+
+// The first day the person no longer works here (blank = staying). Access, new work and unpaid rounds follow from it.
+export async function saveLeaving(fd: FormData) {
+  const sb = await adminDb();
+  const { error } = await sb.from("staff").update({ leaving_date: s(fd, "leaving_date") }).eq("id", s(fd, "id")!);
+  back(`/admin/staff?edit=${s(fd, "id")}`, error);
+}
+
+// All open cases and open tasks go to one other person, now. Closed cases keep their history.
+export async function moveOpenWork(fd: FormData) {
+  const sb = await adminDb();
+  const { error } = await sb.rpc("move_open_work", { p_from: s(fd, "id"), p_to: s(fd, "to") });
+  back(`/admin/staff?edit=${s(fd, "id")}`, error);
+}

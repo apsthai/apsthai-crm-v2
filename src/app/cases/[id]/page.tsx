@@ -61,7 +61,7 @@ export default async function CasePage({ params, searchParams }: {
     sb.from("tasks").select("id, title, due_date, assigned_to, done_at, done_by, created_at, created_by").eq("case_id", id).order("due_date"),
     sb.from("v_case_progress").select("probability_pct").eq("case_id", id).maybeSingle(),
     sb.from("v_cashflow").select("amount_thb").eq("kind", "weighted").eq("case_id", id),
-    sb.from("staff").select("id, codename, handles_cases, active").order("codename"),
+    sb.from("staff").select("id, codename, handles_cases, active, leaving_date").order("codename"),
     sb.from("team_members").select("team_id").eq("staff_id", me.id),
     sb.from("products").select("id, school:schools(name, type, default_currency), partner:partners(name)").eq("category_id", kase.category_id).eq("active", true),
     sb.from("lead_channels").select("id, name_en").eq("active", true).order("sort_order"),
@@ -164,7 +164,7 @@ export default async function CasePage({ params, searchParams }: {
   ]);
   type Prod = { id: string; school: { name: string } | null; partner: { name: string } | null };
   const productName = new Map(((products.data ?? []) as unknown as Prod[]).map((p) => [p.id, p.school?.name ?? p.partner?.name ?? "School"]));
-  const handlers = (staff.data ?? []).filter((st) => st.handles_cases && st.active && !current.some((l) => l.staff_id === st.id));
+  const handlers = (staff.data ?? []).filter((st) => st.handles_cases && st.active && !(st.leaving_date && st.leaving_date <= todayBangkok()) && !current.some((l) => l.staff_id === st.id));
   const assignable = current.length ? current.map((l) => l.staff_id) : [me.id];
 
   // History, newest first, built from what happened on the case.

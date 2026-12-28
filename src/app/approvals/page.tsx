@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AppShell, Card } from "@/components/app-shell";
+import { AppShell, Card, TodayTabs } from "@/components/app-shell";
 import { inputCls } from "@/components/fields";
 import { Flash } from "@/components/flash";
 import { Submit } from "@/components/submit";
@@ -49,6 +49,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
 
   return (
     <AppShell active="/approvals">
+      <TodayTabs active="/approvals" />
       <h1 className="text-2xl font-semibold text-slate-900">Approvals</h1>
       <Flash ok={sp.ok} err={sp.err} />
 
