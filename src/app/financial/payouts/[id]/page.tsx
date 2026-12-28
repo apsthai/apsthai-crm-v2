@@ -15,7 +15,7 @@ type Line = {
   rule: One<{ method: string; value: number | null }>;
   work: One<{ title: string | null; date: string; qty: number; rate: number; type: One<{ name: string }> }>;
   kase: One<{ intake: string | null; student: One<{ codename: string }>; category: One<{ name_en: string }> }>;
-  pl: One<{ payment: One<{ received_date: string; invoice: One<{ invoice_no: string | null }> }>;
+  pl: One<{ payment: One<{ received_date: string; receipt: One<{ receipt_no: string }>; invoice: One<{ invoice_no: string | null }> }>;
     rv: One<{ school: One<{ name: string }>; app: One<{ product: One<{ school: One<{ name: string }> }> }> }> }>;
 };
 
@@ -28,7 +28,7 @@ async function load(id: string) {
       lines:payout_lines(id, line_type, base_thb, share, amount, note, created_at, rule:payout_rules(method, value),
         work:work_items(title, date, qty, rate, type:piece_types(name)),
         kase:cases(intake, student:students(codename), category:categories(name_en)),
-        pl:payment_lines(payment:payments(received_date, invoice:invoices(invoice_no)), rv:receivables(school:schools(name), app:applications(product:products(school:schools(name))))))`)
+        pl:payment_lines(payment:payments(received_date, receipt:receipts(receipt_no), invoice:invoices(invoice_no)), rv:receivables(school:schools(name), app:applications(product:products(school:schools(name))))))`)
     .eq("id", id).maybeSingle();
   return { sb, p: data };
 }
@@ -138,7 +138,7 @@ export default async function PayoutSummary({ params }: { params: Promise<{ id: 
                     <div style={{ color: "#6b7280" }}>{work ? work.title : [one(k?.category ?? null)?.name_en, school].filter(Boolean).join(" · ")}</div>
                   </td>
                   <td style={cell}>
-                    <div>{one(pay?.invoice ?? null)?.invoice_no ?? (work ? `${work.qty} × ฿${n2(Number(work.rate))}` : l.line_type === "commission" ? "Stage done" : "")}</div>
+                    <div>{one(pay?.invoice ?? null)?.invoice_no ?? one(pay?.receipt ?? null)?.receipt_no ?? (work ? `${work.qty} × ฿${n2(Number(work.rate))}` : l.line_type === "commission" ? "Stage done" : "")}</div>
                     {work && <div style={{ color: "#6b7280" }}>{fmtDate(work.date)}</div>}
                     {pay && <div style={{ color: "#6b7280" }}>{fmtDate(pay.received_date)}</div>}
                   </td>

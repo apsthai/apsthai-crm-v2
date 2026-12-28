@@ -19,7 +19,7 @@ type LineRaw = {
   rule: One<{ method: string; value: number | null }>;
   work: One<{ id: string; title: string | null; date: string; qty: number; rate: number; type: One<{ id: string; name: string; unit: string; cycle: string }> }>;
   kase: One<{ id: string; student: One<{ codename: string }> }>;
-  pl: One<{ payment: One<{ invoice: One<{ id: string; invoice_no: string | null }> }> }>;
+  pl: One<{ payment: One<{ receipt: One<{ receipt_no: string; date: string }>; invoice: One<{ id: string; invoice_no: string | null }> }> }>;
 };
 type PayoutRaw = {
   id: string; recipient_type: string; pay_date: string; status: string; total: number; paid_date: string | null; paid_amount: number | null;
@@ -65,7 +65,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
       lines:payout_lines(id, line_type, base_thb, share, amount, note, rule:payout_rules(method, value),
         work:work_items(id, title, date, qty, rate, type:piece_types(id, name, unit, cycle)),
         kase:cases(id, student:students(codename)),
-        pl:payment_lines(payment:payments(invoice:invoices(id, invoice_no))))`)
+        pl:payment_lines(payment:payments(receipt:receipts(receipt_no, date), invoice:invoices(id, invoice_no))))`)
     .in("pay_date", [teamDate, partnerDate]).order("created_at");
   if (error) throw new Error(error.message);
   const payouts = (data ?? []) as unknown as PayoutRaw[];
@@ -172,7 +172,9 @@ function Group({ title, sub, total, payouts, period, kind }:
                   </tr>,
                   ...p.lines.map((l) => {
                     const kase = one(l.kase);
-                    const inv = one(one(one(l.pl)?.payment ?? null)?.invoice ?? null);
+                    const pay = one(one(l.pl)?.payment ?? null);
+                    const inv = one(pay?.invoice ?? null);
+                    const rc = one(pay?.receipt ?? null);
                     const rule = one(l.rule);
                     const work = one(l.work);
                     const wt = one(work?.type ?? null);
@@ -186,7 +188,7 @@ function Group({ title, sub, total, payouts, period, kind }:
                             : work && wt ? <Link href={`/work-log?t=${wt.id}&p=${work.date}`} className="text-navy hover:underline">{wt.name}{work.title ? `: ${work.title}` : ""}</Link> : l.note}
                         </td>
                         <td className="border-b border-slate-100 px-4 py-2 text-slate-600">
-                          {inv ? <Link href={`/financial/invoices/${inv.id}`} className="hover:underline">{inv.invoice_no}</Link> : work && wt ? `${fmtDate(work.date)} · ${work.qty} × ฿${n2(Number(work.rate))}` : l.line_type === "commission" ? "Stage" : ""}
+                          {inv ? <Link href={`/financial/invoices/${inv.id}`} className="hover:underline">{inv.invoice_no}</Link> : rc ? <Link href={`/financial/money-in?m=${rc.date.slice(0, 7)}`} className="hover:underline">{rc.receipt_no}</Link> : work && wt ? `${fmtDate(work.date)} · ${work.qty} × ฿${n2(Number(work.rate))}` : l.line_type === "commission" ? "Stage" : ""}
                         </td>
                         <td className="border-b border-slate-100 px-4 py-2 text-right text-slate-600">{l.base_thb != null ? `฿${n2(Number(l.base_thb))}` : ""}</td>
                         <td className="border-b border-slate-100 px-4 py-2 text-right text-slate-600">{share}</td>

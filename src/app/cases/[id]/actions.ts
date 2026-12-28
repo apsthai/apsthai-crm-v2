@@ -38,6 +38,13 @@ export async function updateStage(fd: FormData) {
   back(caseId, error);
 }
 
+export async function setVisaFee(fd: FormData) {
+  const { supabase } = await getMe();
+  const caseId = s(fd, "case_id")!;
+  const { error } = await supabase.rpc("set_visa_fee", { p_case: caseId, p_fee: s(fd, "fee"), p_because: s(fd, "fee") === "free" ? s(fd, "because") : null });
+  back(caseId, error);
+}
+
 export async function addApplication(fd: FormData) {
   const { supabase } = await getMe();
   const caseId = s(fd, "case_id")!;

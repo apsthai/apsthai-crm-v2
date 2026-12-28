@@ -66,20 +66,3 @@ export function flatRv(r: RvRaw): Rv {
     partner: one(k?.partner ?? null)?.name ?? null, partnerPct: Number(k?.sub_agent_pct ?? 0), defaultText,
   };
 }
-
-type Rule = { category_id: string; revenue_type: string; method: string; value: number | null; recipient: string;
-  count_when: string; cycle: string; effective_intake: string };
-
-// Same choice as rule_for() in the database: the newest rule for the case's service, type and intake.
-export async function teamRules(sb: SupabaseClient) {
-  const { data } = await sb.from("payout_rules")
-    .select("category_id, revenue_type, method, value, recipient, count_when, cycle, effective_intake")
-    .order("effective_intake", { ascending: false });
-  const rules = (data ?? []) as Rule[];
-  return (rv: Rv) => {
-    const r = rules.find((x) => x.category_id === rv.categoryId && x.revenue_type === rv.type && !!rv.intake && x.effective_intake <= rv.intake);
-    if (!r) return { pct: 0, note: "No team rule" };
-    if (r.method === "percent" && r.count_when === "payment" && r.cycle === "next_month") return { pct: Number(r.value ?? 0), note: "" };
-    return { pct: 0, note: "Own rule" };
-  };
-}

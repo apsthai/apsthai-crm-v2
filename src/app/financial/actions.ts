@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
-import { monthStart, todayBangkok } from "@/lib/dates";
+import { todayBangkok } from "@/lib/dates";
 
 const s = (fd: FormData, k: string) => {
   const v = String(fd.get(k) ?? "").trim();
@@ -166,28 +166,6 @@ export async function deleteDraft(fd: FormData) {
 }
 
 // ---------- Money in
-
-export async function recordPayment(fd: FormData) {
-  const sb = await admin();
-  const id = s(fd, "invoice_id")!;
-  const date = s(fd, "date") ?? todayBangkok();
-  const thb = num(fd, "received_thb");
-  if (!thb || thb <= 0) return back(`/financial/invoices/${id}`, "Enter the THB that came in");
-  // Part paid: the amount per student in the invoice currency. Otherwise everything left on the invoice.
-  let lines: { receivable_id: string; amount: number }[] | null = null;
-  if (fd.get("part") === "1") {
-    try { lines = JSON.parse(String(fd.get("lines"))); } catch { lines = []; }
-    if (!lines?.some((l) => l.amount > 0)) return back(`/financial/invoices/${id}`, "Enter how much of each student was paid");
-  }
-  const { error } = await sb.rpc("record_payment", {
-    p_invoice_id: id, p_received_date: date, p_received_thb: thb, p_vat_thb: 0, p_wht_thb: num(fd, "wht_thb") ?? 0,
-    p_lines: lines,
-  });
-  if (error) return back(`/financial/invoices/${id}`, error);
-  // Work out the commission for that month's round straight away.
-  const g = await sb.rpc("generate_payouts", { p_cycle: "next_month", p_period_start: monthStart(date) });
-  back(`/financial/invoices/${id}`, g.error);
-}
 
 export async function deletePayment(fd: FormData) {
   const sb = await admin();

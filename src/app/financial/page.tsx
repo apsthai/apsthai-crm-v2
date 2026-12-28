@@ -19,7 +19,7 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
     sb.from("receivables").select(RV_SELECT).eq("status", "expected").order("created_at"),
     sb.from("invoice_lines").select("receivable_id, invoice:invoices!inner(status)").eq("invoice.status", "draft"),
     sb.from("invoices").select("id, date, currency, total, invoice_lines(receivable_id)").in("status", ["issued", "partially_paid"]),
-    sb.from("payments").select("received_thb").gte("received_date", m0).lt("received_date", addMonths(m0, 1)),
+    sb.from("payments").select("received_thb, receipt_id").gte("received_date", m0).lt("received_date", addMonths(m0, 1)),
     sb.from("cases").select(`id, intake, overall_status, student:students(codename, nickname, firstname, lastname), category:categories(name_en),
       applications(product:products(school:schools(name))), case_staff(end_date, staff:staff!case_staff_staff_id_fkey(codename))`)
       .order("created_at", { ascending: false }),
@@ -46,6 +46,8 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
   const followDue = rows.filter((r) => r.followUpOn && r.followUpOn <= today).length;
   let notBilled = 0;
   for (const r of rows) { const t = toTHB(r.amount, r.currency, rates); notBilled += t.thb; missing ||= t.missing; }
+  // A receipt split into parts still counts as one.
+  const receipts = (payRes.data ?? []).filter((p) => !p.receipt_id).length + new Set((payRes.data ?? []).flatMap((p) => p.receipt_id ?? [])).size;
   const moneyIn = (payRes.data ?? []).reduce((s, p) => s + Number(p.received_thb), 0);
 
   type C = { id: string; intake: string | null; overall_status: string;
@@ -66,7 +68,7 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
   const tiles = [
     ["Not billed yet", fmtTHB(notBilled), `${rows.length} ${rows.length === 1 ? "amount" : "amounts"}${followDue ? ` · ${followDue} to follow up` : ""} · incl. VAT, at today's rates`],
     ["Billed, waiting for money", fmtTHB(waitingTHB), `${waiting.length} ${waiting.length === 1 ? "invoice" : "invoices"}${over30 ? ` · ${over30} over 30 days` : ""}`],
-    ["Money in this month", fmtTHB(moneyIn), `${fmtMonth(today)} · ${(payRes.data ?? []).length} payments`],
+    ["Money in this month", fmtTHB(moneyIn), `${fmtMonth(today)} · ${receipts} ${receipts === 1 ? "receipt" : "receipts"}`],
   ];
 
   return (

@@ -21,6 +21,8 @@ import { academicYear, educationLookups } from "@/lib/education";
 import { AddByHand } from "@/app/financial/collect-table";
 import { type ChipState, StageChip } from "./stage-chip";
 import { type Note, NotesCard } from "./notes-card";
+import { loadVisa, VisaMoney, VisaPayout } from "./visa";
+import { VisaFee } from "./visa-fee";
 
 const CURRENCIES = ["GBP", "THB", "USD", "EUR", "AUD", "NZD", "CAD", "SGD", "CHF"];
 const RELATION_WORD: Record<string, string> = { mother: "Mother", father: "Father", guardian: "Guardian", student: "Student", other: "Other" };
@@ -43,7 +45,7 @@ export default async function CasePage({ params, searchParams }: {
   const isAdmin = me.role === "admin";
 
   const { data: c, error } = await sb.from("cases")
-    .select("id, intake, applicant, applicant_name, referred_by, sub_agent_pct, sub_agent_id, lead_channel_id, overall_status, overall_remark, closed_date, created_at, created_by, category_id, student:students(id, codename, nickname, firstname, lastname, pdpa_consent_date, pdpa_consent_by, pdpa_consent_location), category:categories(name_en, in_house), lead:lead_channels(name_en), sub_agent:partners(name)")
+    .select("id, intake, applicant, applicant_name, referred_by, sub_agent_pct, sub_agent_id, lead_channel_id, overall_status, overall_remark, closed_date, created_at, created_by, category_id, visa_fee, visa_free_case, student:students(id, codename, nickname, firstname, lastname, pdpa_consent_date, pdpa_consent_by, pdpa_consent_location), category:categories(name_en, in_house), lead:lead_channels(name_en), sub_agent:partners(name)")
     .eq("id", id).maybeSingle();
   if (error) throw new Error(error.message);
   if (!c) notFound();
@@ -210,6 +212,11 @@ export default async function CasePage({ params, searchParams }: {
   const phone = contactRows.find((x) => x.type === "phone");
   const line = contactRows.find((x) => x.type === "line");
   const canEditStudent = isAdmin || onCase;
+  const isVisa = kase.category.name_en === "Visa";
+  const visa = isVisa && canMoney ? await loadVisa(sb, id, kase.category_id, kase.intake) : null;
+  const freeCases = ((otherCases.data ?? []) as unknown as { id: string; intake: string; overall_status: string; category: { name_en: string } }[])
+    .filter((o) => /^(Study|Summer) /.test(o.category.name_en) && o.overall_status !== "fail")
+    .map((o) => ({ id: o.id, label: `${kase.student.codename} · ${o.category.name_en} · ${fmtMonth(o.intake)}` }));
 
   return (
     <AppShell name={me.codename} active="/cases">
@@ -282,6 +289,14 @@ export default async function CasePage({ params, searchParams }: {
 
       <div className="flex flex-wrap items-start gap-5">
         <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
+
+          {isVisa && (
+            <Card title="Visa fee" sub={kase.visa_fee ? undefined : "Must be chosen before the case can be approved."}>
+              <VisaFee key={`${kase.visa_fee}|${kase.visa_free_case}`} caseId={id} fee={kase.visa_fee} because={kase.visa_free_case} cases={freeCases} canEdit={canEdit} isAdmin={isAdmin}
+                price={visa?.price ?? null} team={visa?.team ?? null} hasMoney={!!visa?.rows.length} />
+            </Card>
+          )}
+          {visa && kase.visa_fee !== "free" && <VisaMoney rows={visa.rows} caseId={id} isAdmin={isAdmin} />}
 
           {caseStages.length > 0 && (
             <Card title={appStages.length ? "Case stages" : "Stages"} sub={appStages.length ? "Before applying to schools" : undefined}>
@@ -544,7 +559,9 @@ export default async function CasePage({ params, searchParams }: {
             )}
           </Card>
 
-          {canMoney && (
+          {visa && <VisaPayout free={kase.visa_fee === "free"} visa={visa} staff={current.map((l) => who.get(l.staff_id) ?? "")} />}
+
+          {canMoney && !(isVisa && !(recv ?? []).length) && (
             <Card title="Money" sub={(recv ?? []).length ? "Amounts to collect for this case, incl. VAT" : "Estimate incl. VAT until the student enrols. Amounts to collect are created then."}>
               {(recv ?? []).length === 0 ? (
                 <>

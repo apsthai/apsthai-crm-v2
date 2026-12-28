@@ -21,7 +21,7 @@ export async function loadFlightDeck(sb: SupabaseClient, today: string, cycle: C
 
   const [cases, pays, invs, recv, rates, pending, progress, flow, staff, links, kpis, tasks, updates] = await Promise.all([
     sb.from("cases").select("id, category_id, intake, overall_status, closed_date, created_at, updated_at, student:students(pdpa_consent_date)"),
-    sb.from("payments").select("received_date, received_thb, created_at").gte("received_date", lastMonth),
+    sb.from("payments").select("received_date, received_thb, created_at, receipt_id").gte("received_date", lastMonth),
     sb.from("invoices").select("id, date, total, currency, bill_to_name").in("status", ["issued", "partially_paid"]).order("date"),
     sb.from("receivables").select("amount, currency, follow_up_on").eq("status", "expected"),
     sb.from("v_latest_rate").select("currency, rate_thb"),
@@ -44,7 +44,7 @@ export async function loadFlightDeck(sb: SupabaseClient, today: string, cycle: C
   const active = allCases.filter((c) => ACTIVE.includes(c.overall_status));
   const newWeek = allCases.filter((c) => c.created_at >= weekAgo);
 
-  const payments = (pays.data ?? []) as { received_date: string; received_thb: number; created_at: string }[];
+  const payments = (pays.data ?? []) as { received_date: string; received_thb: number; created_at: string; receipt_id: string | null }[];
   const sum = (rows: typeof payments) => rows.reduce((a, p) => a + Number(p.received_thb), 0);
 
   // 2. Money.
@@ -94,7 +94,7 @@ export async function loadFlightDeck(sb: SupabaseClient, today: string, cycle: C
     since: {
       newCases: allCases.filter((c) => c.created_at >= since).length,
       successes: allCases.filter((c) => c.overall_status === "success" && c.closed_date && c.closed_date >= addDays(today, -1)).length,
-      payments: payments.filter((p) => p.created_at >= since).length,
+      payments: new Set(payments.filter((p) => p.created_at >= since).map((p, i) => p.receipt_id ?? i)).size, // a split receipt is one payment
       paymentsTHB: sum(payments.filter((p) => p.created_at >= since)),
       approvals: pending.count ?? 0,
     },
