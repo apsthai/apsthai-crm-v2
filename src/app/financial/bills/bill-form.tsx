@@ -90,7 +90,7 @@ export function BillForm({ bill: b, activities, suppliers, today }: { bill?: Bil
           <div className="flex flex-col gap-1"><span className="text-[13px] font-medium text-slate-600">Paid on</span><DatePick name="paid_on" defaultValue={paidOn} label="Paid on" onChange={edit(setPaidOn)} /></div>
           <Field label="Currency" className="w-28"><select value={currency} onChange={(e) => edit(setCurrency)(e.target.value)} className={inputCls}>{[...new Set([...CURRENCIES, currency])].map((c) => <option key={c}>{c}</option>)}</select></Field>
           <Field label={`Bill total (${currency})`} className="flex-[1_1_120px]"><input value={total} onChange={(e) => edit(setTotal)(e.target.value)} inputMode="decimal" placeholder="0.00" className={`${inputCls} text-right`} /></Field>
-          <Field label="THB that left the bank" className="flex-[1_1_150px]"><input value={thb} onChange={(e) => edit(setThb)(e.target.value)} inputMode="decimal" placeholder="0.00" className={`${inputCls} text-right`} /></Field>
+          <Field label="THB that left the bank" className="max-w-60 flex-[1_1_150px]"><input value={thb} onChange={(e) => edit(setThb)(e.target.value)} inputMode="decimal" placeholder="0.00" className={`${inputCls} text-right`} /></Field>
         </div>
       </section>
 
