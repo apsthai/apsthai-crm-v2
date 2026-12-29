@@ -4,11 +4,10 @@ import { AppShell } from "@/components/app-shell";
 import { Flash } from "@/components/flash";
 import { Submit } from "@/components/submit";
 import { getMe, seesAll } from "@/lib/auth";
-import { fmtDate, todayBangkok } from "@/lib/dates";
+import { fmtDate } from "@/lib/dates";
 import { money, n2, round2, STATUS_LOOK, thaiTotals } from "@/lib/fin";
-import { flatRv, RV_SELECT, teamRules, type RvRaw } from "@/lib/fin-data";
+import { flatRv, RV_SELECT, type RvRaw } from "@/lib/fin-data";
 import { cancelInvoice, deleteDraft, deletePayment, issueInvoice } from "../../actions";
-import { MoneyIn } from "./money-in";
 
 export default async function InvoicePage({ params, searchParams }:
   { params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }> }) {
@@ -18,18 +17,14 @@ export default async function InvoicePage({ params, searchParams }:
   const sp = await searchParams;
 
   const { data: inv } = await sb.from("invoices")
-    .select("id, invoice_no, date, status, currency, total, bill_to_name, bill_to_address, bill_to_country, bill_to_tax_id, thai_vat, wht_pct, note, invoice_lines(id, receivable_id, description, amount, created_at), payments(id, received_date, received_thb, wht_thb, vat_thb, revenue_ex_vat, payment_lines(receivable_id, amount))")
+    .select("id, invoice_no, date, status, currency, total, bill_to_name, bill_to_address, bill_to_country, bill_to_tax_id, thai_vat, wht_pct, note, invoice_lines(id, receivable_id, description, amount, created_at), payments(id, receipt:receipts(id, receipt_no, date), received_date, received_thb, wht_thb, vat_thb, revenue_ex_vat, payment_lines(receivable_id, amount))")
     .eq("id", id).maybeSingle();
   if (!inv) notFound();
   const lines = [...(inv.invoice_lines ?? [])].sort((a, b) => a.created_at.localeCompare(b.created_at));
   const payments = [...(inv.payments ?? [])].sort((a, b) => a.received_date.localeCompare(b.received_date));
   const rvIds = lines.map((l) => l.receivable_id);
 
-  const [rvRes, schedRes, ruleOf] = await Promise.all([
-    sb.from("receivables").select(RV_SELECT).in("id", rvIds.length ? rvIds : ["00000000-0000-0000-0000-000000000000"]),
-    sb.from("payout_schedules").select("period_start, pay_date, partner_pay_date").eq("cycle", "next_month"),
-    teamRules(sb),
-  ]);
+  const rvRes = await sb.from("receivables").select(RV_SELECT).in("id", rvIds.length ? rvIds : ["00000000-0000-0000-0000-000000000000"]);
   const rvs = new Map(((rvRes.data ?? []) as unknown as RvRaw[]).map((r) => [r.id, flatRv(r)]));
   const paidOf = (rid: string) => payments.flatMap((p) => p.payment_lines ?? []).filter((l) => l.receivable_id === rid)
     .reduce((s, l) => s + Number(l.amount), 0);
@@ -38,14 +33,7 @@ export default async function InvoicePage({ params, searchParams }:
   const t = thaiTotals(total, Number(inv.wht_pct));
   const look = STATUS_LOOK[inv.status];
   const open = inv.status === "issued" || inv.status === "partially_paid";
-  const moneyLines = lines.map((l) => {
-    const r = rvs.get(l.receivable_id);
-    const rule = r ? ruleOf(r) : { pct: 0, note: "" };
-    return {
-      receivableId: l.receivable_id, student: r?.student ?? "", left: round2(Number(l.amount) - paidOf(l.receivable_id)),
-      staff: r?.staff ?? [], teamPct: rule.pct, teamNote: rule.note, partner: r?.partner ?? null, partnerPct: r?.partnerPct ?? 0,
-    };
-  }).filter((l) => l.left > 0);
+  const left = round2(total - payments.flatMap((p) => p.payment_lines ?? []).reduce((s, l) => s + Number(l.amount), 0));
 
   return (
     <AppShell active="/financial">
@@ -137,16 +125,21 @@ export default async function InvoicePage({ params, searchParams }:
             <h2 className="text-base font-semibold text-slate-900">Money in</h2>
             {payments.length === 0 ? <p className="mt-1 text-sm text-slate-500">Nothing has come in yet.</p> : (
               <div className="mt-2 flex flex-col">
-                {payments.map((p) => (
+                {payments.map((p) => {
+                  const rc = p.receipt as unknown as { id: string; receipt_no: string; date: string } | null;
+                  return (
                   <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-2.5 text-sm last:border-b-0">
                     <div>
                       <b>{fmtDate(p.received_date)}</b> · ฿{n2(Number(p.received_thb))}
+                      {rc && <span className="text-slate-500"> · {rc.receipt_no}</span>}
                       {Number(p.wht_thb) > 0 && <span className="text-slate-500"> + WHT ฿{n2(Number(p.wht_thb))}</span>}
                       <div className="text-xs text-slate-500">
                         Before VAT ฿{n2(Number(p.revenue_ex_vat))} · pays {money((p.payment_lines ?? []).reduce((s, l) => s + Number(l.amount), 0), inv.currency)}
                       </div>
                     </div>
-                    <details className="relative">
+                    {rc ? (
+                      <Link href={`/financial/money-in?m=${rc.date.slice(0, 7)}&edit=${rc.id}`} className="text-[13px] text-navy hover:underline">Open in Money in</Link>
+                    ) : <details className="relative">
                       <summary className="cursor-pointer list-none text-xs text-slate-500 hover:text-brand-red">Delete</summary>
                       <form action={deletePayment} className="absolute right-0 z-10 mt-1 w-64 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
                         <input type="hidden" name="invoice_id" value={inv.id} />
@@ -154,17 +147,21 @@ export default async function InvoicePage({ params, searchParams }:
                         <p className="mb-2 text-[13px] text-slate-600">Delete this money in? Commission worked out from it is taken off too. Not possible once that commission is paid.</p>
                         <Submit variant="danger" className="w-full">Yes, delete</Submit>
                       </form>
-                    </details>
+                    </details>}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </section>
         </div>
 
-        {open && moneyLines.length > 0 && (
-          <MoneyIn invoiceId={inv.id} invoiceNo={inv.invoice_no ?? ""} payer={inv.bill_to_name} currency={inv.currency}
-            whtPct={Number(inv.wht_pct)} lines={moneyLines} schedules={schedRes.data ?? []} today={todayBangkok()} />
+        {open && left > 0 && me.role === "admin" && (
+          <aside className="flex flex-[1_1_300px] flex-col items-start gap-3 rounded-xl border-2 border-navy bg-white p-5 text-sm text-slate-600">
+            <h2 className="text-base font-semibold text-slate-900">{money(left, inv.currency)} left to come in</h2>
+            <p>Money is recorded with its receipt number in Money in. The payer and the amount are filled in from this invoice.</p>
+            <Link href={`/financial/money-in?invoice=${inv.id}`} className="rounded-lg bg-navy px-4 py-2 font-medium text-white hover:bg-navy-dark">Record money in</Link>
+          </aside>
         )}
         {inv.status === "draft" && (
           <aside className="flex-[1_1_300px] rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-600">

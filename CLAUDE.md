@@ -49,6 +49,17 @@ The database in Supabase was kept and is the source of truth.
 - `staff.leaving_date` is the first day a person no longer works. Everything follows from it: no access, no new work, and
   a round whose pay day is on or after it is shown but never paid. Use `notLeft(today)` in every list of people to pick.
 
+## Money in (Dec 2026)
+- Every receipt / tax invoice is recorded in Financial, Money in, through `save_receipt` / `delete_receipt` only. One receipt has one
+  part or several; each part is a row in `payments` (`receipt_id`, `kind`), so pages that add up `payments` keep working.
+- The number is `T1` + year + month + 3 digits, in the same month as the date, and is used once. Missing numbers are only a warning.
+- Visa needs no invoice: the receipt makes the amount to collect on the case (`receivables.from_receipt`). With no case yet the
+  money counts as income and pays no commission until it is linked.
+- A visa case is `charged` or `free` (`cases.visa_fee`), chosen only through `set_visa_fee`, before it can be approved. Free needs a
+  Study or Summer case of the same student, or admin. A free case has nothing to collect and pays nobody.
+- Once the round is checked, only the number and the payer can change. Money that comes in late goes into the next open round.
+- Payments from before this page have no receipt.
+
 ## Roles
 - `staff`: own cases. `admin`: everything. `viewer` (owner-approved 18 Nov 2026, for the advisor): sees every page admin sees,
   changes nothing, never sees contact details. In the database a restrictive policy on every table refuses any insert,
