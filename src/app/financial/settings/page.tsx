@@ -31,7 +31,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             <Image src="/apsthai-seal.png" unoptimized alt="APSthai company seal" width={64} height={70} style={{ objectFit: "contain" }} />
             <div>
               <h2 className="text-base font-semibold text-slate-900">Company on the invoice</h2>
-              <p className="mt-0.5 text-[13px] text-slate-500">English is used for payers outside Thailand, Thai for payers in Thailand.</p>
+              <p className="mt-0.5 text-[13px] text-slate-500">English is used for payers outside Thailand, Thai for payers in Thailand. A box can be left blank.</p>
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">

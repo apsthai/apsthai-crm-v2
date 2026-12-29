@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Tone } from "@/components/pill";
 import { notLeft } from "@/lib/auth";
 import { daysBetween, fmtDate } from "@/lib/dates";
 
@@ -21,10 +22,10 @@ export function backOf(from: From, caseId: string | null): [string, string] {
 }
 
 export const isOpen = (w: SentWork) => !w.done_at && !w.cancelled_at;
-export function workState(w: SentWork): [string, string] {
-  if (w.cancelled_at) return ["Cancelled", "bg-slate-200 text-slate-700"];
-  if (w.done_at) return ["Done", "bg-emerald-50 text-emerald-700"];
-  return w.accepted_at ? ["Being done", "bg-navy-50 text-navy"] : ["Not accepted yet", "bg-amber-50 text-amber-800"];
+export function workState(w: SentWork): [string, Tone] {
+  if (w.cancelled_at) return ["Cancelled", "grey"];
+  if (w.done_at) return ["Done", "green"];
+  return w.accepted_at ? ["Being done", "blue"] : ["Not accepted yet", "yellow"];
 }
 export const aboutCase = (w: SentWork) => (w.case ? `${w.case.student.codename} · ${w.case.category.name_en}` : "Not about a case");
 

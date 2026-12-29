@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { emailForUsername } from "@/lib/supabase/config";
+import { ErrorBox } from "@/components/messages";
 
 export function LoginForm({ notice }: { notice?: string }) {
   const router = useRouter();
@@ -47,7 +48,7 @@ export function LoginForm({ notice }: { notice?: string }) {
           </button>
         </div>
       </div>
-      {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-brand-red">{error}</p>}
+      <ErrorBox>{error}</ErrorBox>
       <button type="submit" disabled={busy}
         className="flex w-full items-center justify-center gap-2 rounded-lg bg-navy px-4 py-2.5 text-[15px] font-medium text-white transition hover:bg-navy-dark disabled:opacity-70">
         {busy && <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}

@@ -1,6 +1,9 @@
 // Money helpers for the Financial pages. Amounts are kept to 2 decimals.
+import type { Tone } from "@/components/pill";
 
 export const n2 = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// THB on a page that collects or pays real money: always 2 decimals. Overview pages use fmtTHB (whole baht).
+export const baht = (n: number) => `${n < 0 ? "−" : ""}฿${n2(Math.abs(n))}`;
 export const money = (amount: number, currency: string) => `${currency} ${n2(amount)}`;
 export const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
@@ -15,12 +18,12 @@ export function thaiTotals(total: number, whtPct: number) {
   return { sub, vat, total, wht, net: round2(total - wht) };
 }
 
-export const STATUS_LOOK: Record<string, [string, string]> = {
-  draft: ["Draft", "bg-slate-100 text-slate-600"],
-  issued: ["Waiting", "bg-amber-50 text-amber-800"],
-  partially_paid: ["Part paid", "bg-amber-50 text-amber-800"],
-  paid: ["Paid", "bg-emerald-50 text-emerald-700"],
-  cancelled: ["Cancelled", "bg-slate-100 text-slate-500 line-through"],
+export const STATUS_LOOK: Record<string, [string, Tone]> = {
+  draft: ["Draft", "yellow"],
+  issued: ["Waiting", "yellow"],
+  partially_paid: ["Part paid", "yellow"],
+  paid: ["Paid", "green"],
+  cancelled: ["Cancelled", "grey"],
 };
 
 export const COUNTRIES = ["United Kingdom", "Thailand", "Singapore", "Australia", "New Zealand", "United States", "Canada", "Switzerland", "Ireland", "Netherlands", "Germany", "France", "Spain", "Italy", "Hong Kong", "Malaysia"];

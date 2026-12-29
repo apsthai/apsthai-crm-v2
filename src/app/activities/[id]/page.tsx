@@ -4,6 +4,7 @@ import { AppShell, Card } from "@/components/app-shell";
 import { Flash } from "@/components/flash";
 import { getMe, seesAll } from "@/lib/auth";
 import { addMonths, fmtDate, monthStart, todayBangkok } from "@/lib/dates";
+import { Pill } from "@/components/pill";
 import { type Activity, ActivityForm, type Sched } from "../activity-form";
 import { loadChoices } from "../load";
 import { type ActivityRow, STATES } from "../shared";
@@ -31,7 +32,7 @@ export default async function ActivityPage({ params, searchParams }: { params: P
   const head = (
     <div>
       <h1 className="text-2xl font-semibold break-words text-slate-900">{top.name}</h1>
-      <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${look}`}>{label}</span>
+      <Pill tone={look} className="mt-1">{label}</Pill>
     </div>
   );
 

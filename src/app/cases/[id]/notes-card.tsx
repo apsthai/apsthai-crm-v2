@@ -5,6 +5,7 @@ import { Submit } from "@/components/submit";
 import { DatePick } from "@/components/date-pick";
 import { DeleteButton } from "@/components/delete-button";
 import { fmtDate } from "@/lib/dates";
+import { Empty } from "@/components/messages";
 import { addNote, deleteNote, updateNote } from "./actions";
 import { WITH, WithSelect } from "./with-select";
 
@@ -51,7 +52,7 @@ export function NotesCard({ notes, caseId, meId, isAdmin, canAdd, today, who }: 
   const rest = notes.slice(3);
   return (
     <Card title="Notes" sub="What was talked about. Not a task.">
-      {notes.length === 0 && <p className="text-sm text-slate-400">No notes yet.</p>}
+      {notes.length === 0 && <Empty>No notes yet.</Empty>}
       {first.map((n) => <NoteRow key={n.id} n={n} caseId={caseId} meId={meId} isAdmin={isAdmin} who={who} />)}
       {rest.length > 0 && (
         <details className="text-sm">

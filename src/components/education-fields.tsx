@@ -9,11 +9,11 @@ export function EducationFields({ schoolNames, levels, defaultSchool = "", defau
   const systems = [...new Set(levels.map((l) => l.system))];
   return (
     <>
-      <Field label="Current school">
+      <Field label="Current school (optional)">
         <input name="current_school" list={listId} defaultValue={defaultSchool} placeholder="Type or pick a school" className={inputCls} autoComplete="off" />
         <datalist id={listId}>{schoolNames.map((n) => <option key={n} value={n} />)}</datalist>
       </Field>
-      <Field label="Year">
+      <Field label="Year (optional)">
         <select name="current_level" defaultValue={defaultLevel} className={inputCls}>
           <option value="">-</option>
           {systems.map((sys) => (

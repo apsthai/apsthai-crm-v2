@@ -5,7 +5,7 @@ import { useState } from "react";
 import { btn, formEnd } from "@/components/buttons";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
-import { fmtTHB } from "@/lib/money";
+import { baht } from "@/lib/fin";
 import { setVisaFee } from "./actions";
 
 // Fee charged, or free because the student is already a Study Abroad or Summer client.
@@ -18,7 +18,7 @@ export function VisaFee({ caseId, fee, because, cases, canEdit, isAdmin, price, 
   const cause = cases.find((c) => c.id === because);
   const noCase = !cases.length && !isAdmin;
   const options = [
-    { id: "charged", name: "Fee charged", sub: [price && `${fmtTHB(price)} incl. VAT.`, team && `The team gets ${fmtTHB(team)}.`].filter(Boolean).join(" ") || "The family pays the visa fee.", off: false },
+    { id: "charged", name: "Fee charged", sub: [price && `${baht(price)} incl. VAT.`, team && `The team gets ${baht(team)}.`].filter(Boolean).join(" ") || "The family pays the visa fee.", off: false },
     { id: "free", name: "Free", sub: "Study Abroad or Summer client. No payout.", off: hasMoney || noCase },
   ];
   const changed = pick !== fee || (pick === "free" && why !== (because ?? ""));

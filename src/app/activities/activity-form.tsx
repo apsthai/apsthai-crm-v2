@@ -9,6 +9,8 @@ import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
 import { fmtDate, fmtMonth, monthStart } from "@/lib/dates";
 import { n2 } from "@/lib/fin";
+import { ErrorBox } from "@/components/messages";
+import { PeoplePick } from "@/components/people-pick";
 import { closeActivity, deleteActivity, reopenActivity, saveActivity } from "./actions";
 import { baht, type Person, type TypeOption } from "./shared";
 
@@ -121,7 +123,8 @@ export function ActivityForm({ activity: a, head, types, staff, today, canEdit, 
   };
   const saveBar = canEdit && !closed && (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      {msg || error ? <span role="alert" className="text-[13px] text-brand-red">{msg || error}</span> : <span className={note}>{!a ? "Money in and costs can be added later." : touched ? "Changes are not saved yet." : ""}</span>}
+      <ErrorBox>{msg || error}</ErrorBox>
+      <span className={note}>{!a ? "Money in and costs can be added later." : touched ? "Changes are not saved yet." : ""}</span>
       <span className="flex gap-2">
         {(!a || touched) && <Link href={a ? `/activities/${a.id}` : "/activities"} onClick={a ? (e) => { e.preventDefault(); window.location.reload(); } : undefined} className={btn}>Cancel</Link>}
         <Submit busy={busy}>{a ? "Save changes" : "Save activity"}</Submit>
@@ -156,7 +159,7 @@ export function ActivityForm({ activity: a, head, types, staff, today, canEdit, 
           <div className="flex flex-wrap gap-3">
             <Field label="Name" className="flex-[2_1_260px]"><input value={name} onChange={(e) => edit(setName)(e.target.value)} disabled={locked} maxLength={120} className={`${inputCls} ${off}`} /></Field>
             <Field label="Type" className="flex-[1_1_180px]"><select value={type} onChange={(e) => pickType(e.target.value)} disabled={locked} className={`${inputCls} ${off}`}>{types.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></Field>
-            <Field label="Selling price (incl. VAT)" className="flex-[1_1_150px]"><input value={price} onChange={(e) => edit(setPrice)(e.target.value)} disabled={locked} inputMode="decimal" placeholder="0.00" className={`${inputCls} text-right ${off}`} /></Field>
+            <Field label="Selling price incl. VAT (optional)" className="flex-[1_1_150px]"><input value={price} onChange={(e) => edit(setPrice)(e.target.value)} disabled={locked} inputMode="decimal" placeholder="0.00" className={`${inputCls} text-right ${off}`} /></Field>
             {([["From", from, setFrom], ["To", to, setTo]] as const).map(([label, value, set]) => (
               <div key={label} className="flex flex-col gap-1">
                 <span className="text-[13px] font-medium text-slate-600">{label}</span>
@@ -237,11 +240,7 @@ export function ActivityForm({ activity: a, head, types, staff, today, canEdit, 
               <fieldset className="mt-3">
                 <legend className="mb-1.5 text-[13px] font-medium text-slate-600">Who receives it (split equally)</legend>
                 {locked ? <p className="text-sm">{team.map((p) => p.codename).join(", ") || "Not chosen yet"}</p> : (
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-0.5">
-                    {staff.map((p) => (
-                      <label key={p.id} className="flex min-h-9 items-center gap-2 text-sm"><input type="checkbox" checked={people.includes(p.id)} onChange={() => edit(setPeople)(people.includes(p.id) ? people.filter((x) => x !== p.id) : [...people, p.id])} className="size-4 accent-navy" />{p.codename}</label>
-                    ))}
-                  </div>
+                  <div className="flex flex-wrap gap-2"><PeoplePick people={staff} value={people} onChange={edit(setPeople)} /></div>
                 )}
               </fieldset>
             </section>

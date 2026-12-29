@@ -9,6 +9,9 @@ import { Flash } from "@/components/flash";
 import { Submit } from "@/components/submit";
 import { getMe, notLeft, seesAll } from "@/lib/auth";
 import { fmtDate, todayBangkok } from "@/lib/dates";
+import { Pill } from "@/components/pill";
+import { baht } from "@/lib/fin";
+import { stickyEdit, stickyName } from "@/components/table";
 import { AdminHeader } from "../tabs";
 import { addPerson, deleteRate, deleteType, removePerson, saveActivityType, savePieceType, saveRate, setOff } from "./actions";
 
@@ -24,7 +27,6 @@ type Staff = { id: string; codename: string };
 const ghost = btnSmall;
 const th = "border-b border-slate-200 px-5 py-2.5 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase";
 const td = "border-b border-slate-100 px-5 py-3 align-top";
-const baht = (n: number) => `฿${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 
 // Lists the owner edits himself: activity types, and work that is paid per piece (each one is a tab in Work log).
 export default async function TypesPage({ searchParams }: { searchParams: Promise<{ edit?: string; rate?: string; ok?: string; err?: string }> }) {
@@ -60,7 +62,7 @@ export default async function TypesPage({ searchParams }: { searchParams: Promis
     ? <Link href="/admin/types" scroll={false} className={ghost}>Close</Link>
     : <Link href={`/admin/types?edit=${id}`} scroll={false} data-edit aria-label={`Edit ${name}`} className={ghost}>Edit</Link>;
   const offTag = (off: string | null) => off && (
-    <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">{off <= today ? "Off since" : "Off from"} {fmtDate(off)}</span>
+    <Pill tone="grey" className="ml-2">{off <= today ? "Off since" : "Off from"} {fmtDate(off)}</Pill>
   );
 
   return (
@@ -74,19 +76,19 @@ export default async function TypesPage({ searchParams }: { searchParams: Promis
         {adding === "activity" && <Panel title="New activity type"><ActivityForm staff={staff} /></Panel>}
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse text-sm">
-            <thead><tr>{["Type", "Team share", "Usual team", "Supervisor", ""].map((h, i) => <th key={i} className={th}>{h}</th>)}</tr></thead>
+            <thead><tr className="bg-white">{["Type", "Team share", "Usual team", "Supervisor", ""].map((h, i) => <th key={i} className={`${th} ${i === 0 ? stickyName : i === 4 ? stickyEdit : ""}`}>{h}</th>)}</tr></thead>
             <tbody>
               {activities.map((a) => [
-                <tr key={a.id} className={editA?.id === a.id ? "bg-slate-50" : ""}>
-                  <td className={`${td} font-semibold text-slate-900`}>{a.name}{offTag(a.off_from)}</td>
+                <tr key={a.id} className={editA?.id === a.id ? "bg-slate-50" : "bg-white"}>
+                  <td className={`${td} font-semibold text-slate-900 ${stickyName}`}>{a.name}{offTag(a.off_from)}</td>
                   <td className={td}>{Number(a.team_pct)}% of profit</td>
                   <td className={td}>{names(a.people) || "Chosen each time"}</td>
                   <td className={td}>Off, can be added{a.supervisor_id && who.has(a.supervisor_id) ? <span className="block text-[13px] text-slate-500">Usual: {who.get(a.supervisor_id)}, {Number(a.supervisor_pct)}%</span> : null}</td>
-                  <td className={`${td} text-right`}>{editLink(a.id, a.name)}</td>
+                  <td className={`${td} text-right ${stickyEdit}`}>{editLink(a.id, a.name)}</td>
                 </tr>,
                 editA?.id === a.id && (
                   <tr key={`${a.id}-e`}><td colSpan={5} className="border-b border-slate-200 bg-slate-50 p-0">
-                    <Panel title={`Edit: ${a.name}`}>
+                    <Panel row title={`Edit: ${a.name}`}>
                       <ActivityForm staff={staff} a={a} />
                       <div className="grid gap-5 md:grid-cols-2">
                         <People kind="activity" typeId={a.id} people={a.people} staff={staff} sub="Ticked for you on a new activity, where anyone can be added or taken off." />
@@ -108,22 +110,22 @@ export default async function TypesPage({ searchParams }: { searchParams: Promis
         {adding === "piece" && <Panel title="New piece type"><PieceForm today={today} /></Panel>}
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse text-sm">
-            <thead><tr>{["Type", "Rate", "Who receives it", "Paid", ""].map((h, i) => <th key={i} className={th}>{h}</th>)}</tr></thead>
+            <thead><tr className="bg-white">{["Type", "Rate", "Who receives it", "Paid", ""].map((h, i) => <th key={i} className={`${th} ${i === 0 ? stickyName : i === 4 ? stickyEdit : ""}`}>{h}</th>)}</tr></thead>
             <tbody>
               {pieces.map((p) => {
                 const r = nowRate(p);
                 const n = p.work_items[0]?.count ?? 0;
                 return [
-                  <tr key={p.id} className={editP?.id === p.id ? "bg-slate-50" : ""}>
-                    <td className={`${td} font-semibold text-slate-900`}>{p.name}{offTag(p.off_from)}</td>
-                    <td className={td}>{r ? <>{baht(r.rate)} per {p.unit}{r.from_date > today && <span className="block text-[13px] text-slate-500">from {fmtDate(r.from_date)}</span>}</> : "No rate yet"}</td>
+                  <tr key={p.id} className={editP?.id === p.id ? "bg-slate-50" : "bg-white"}>
+                    <td className={`${td} font-semibold text-slate-900 ${stickyName}`}>{p.name}{offTag(p.off_from)}</td>
+                    <td className={td}>{r ? <>{baht(Number(r.rate))} per {p.unit}{r.from_date > today && <span className="block text-[13px] text-slate-500">from {fmtDate(r.from_date)}</span>}</> : "No rate yet"}</td>
                     <td className={td}>Chosen each time{p.people.length ? `. Usual: ${names(p.people)}` : ""}</td>
                     <td className={td}>{p.cycle === "quarterly" ? "Every 3 months" : "Monthly"}</td>
-                    <td className={`${td} text-right`}>{editLink(p.id, p.name)}</td>
+                    <td className={`${td} text-right ${stickyEdit}`}>{editLink(p.id, p.name)}</td>
                   </tr>,
                   editP?.id === p.id && (
                     <tr key={`${p.id}-e`}><td colSpan={5} className="border-b border-slate-200 bg-slate-50 p-0">
-                      <Panel title={`Edit: ${p.name}`}>
+                      <Panel row title={`Edit: ${p.name}`}>
                         <PieceForm today={today} p={p} lockCycle={n > 0} />
                         <div className="grid gap-5 md:grid-cols-3">
                           <People kind="piece" typeId={p.id} people={p.people} staff={staff} sub="They see this tab in Work log and are ticked for you there. On an item the team picks from these people; only you can add somebody else. The amount is split by the number ticked." />
@@ -157,8 +159,9 @@ function Head({ title, sub, add, href }: { title: string; sub: string; add: stri
   );
 }
 
-const Panel = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div className="flex flex-col gap-5 border-y border-slate-200 bg-slate-50 px-5 py-4">
+// row: under a row of the table, so on a phone it is as wide as the phone.
+const Panel = ({ title, children, row = false }: { title: string; children: React.ReactNode; row?: boolean }) => (
+  <div className={`${row ? "sticky left-0 max-w-[calc(100vw-2rem)]" : ""} flex flex-col gap-5 border-y border-slate-200 bg-slate-50 px-5 py-4`}>
     <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
     {children}
   </div>
@@ -196,7 +199,7 @@ function PieceForm({ p, today, lockCycle = false }: { p?: Piece; today: string; 
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Name (the tab in Work log)" className="flex-[2_1_200px]"><input name="name" defaultValue={p?.name} required maxLength={60} placeholder="YouTube" className={inputCls} /></Field>
         <Field label="One piece is a" className="flex-[1_1_110px]"><input name="unit" defaultValue={p?.unit} required maxLength={30} placeholder="clip" className={inputCls} /></Field>
-        <Field label="The date is" className="flex-[1_1_140px]"><input name="date_label" defaultValue={p?.date_label} maxLength={40} placeholder="Published on" className={inputCls} /></Field>
+        <Field label="The date is (optional)" className="flex-[1_1_140px]"><input name="date_label" defaultValue={p?.date_label} maxLength={40} placeholder="Published on" className={inputCls} /></Field>
         <Field label="Paid" className="flex-[1_1_120px]">
           <select name={lockCycle ? undefined : "cycle"} disabled={lockCycle} defaultValue={p?.cycle ?? "next_month"} title={lockCycle ? "Cannot change once the type has items" : undefined} className={inputCls}>
             <option value="next_month">Monthly</option><option value="quarterly">Every 3 months</option>
@@ -251,24 +254,33 @@ function Rates({ p, used, editing, today }: { p: Piece; used: Set<string>; editi
     <Box title="Rate" sub="Filled in for you in Work log. Items before a new date keep the old rate. A rate already used by an item is locked.">
       <ul>
         {p.rates.map((r) => (
-          <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-1.5">
-            <span><b>{baht(r.rate)}</b> per {p.unit}<span className="block text-[13px] text-slate-500">from {fmtDate(r.from_date)}</span></span>
-            {used.has(r.id) ? <span className="text-xs text-slate-500">Locked: in use</span> : (
-              <span className="inline-flex flex-wrap items-center gap-1.5">
-                <Link href={`/admin/types?edit=${p.id}&rate=${r.id}`} scroll={false} data-edit className={btnSmall}>Edit</Link>
-                {p.rates.length > 1 && <DeleteButton small action={deleteRate} fields={{ id: r.id, type_id: p.id }} question="Delete this rate?" />}
-              </span>
-            )}
+          <li key={r.id} className="border-b border-slate-100 py-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span><b>{baht(Number(r.rate))}</b> per {p.unit}<span className="block text-[13px] text-slate-500">from {fmtDate(r.from_date)}</span></span>
+              {used.has(r.id) ? <span className="text-xs text-slate-500">Locked: in use</span> : (
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                  <Link href={`/admin/types?edit=${p.id}&rate=${r.id}`} scroll={false} data-edit className={btnSmall}>Edit</Link>
+                  {p.rates.length > 1 && <DeleteButton small action={deleteRate} fields={{ id: r.id, type_id: p.id }} question="Delete this rate?" />}
+                </span>
+              )}
+            </div>
+            {editing?.id === r.id && <div className="mt-2 rounded-lg bg-slate-50 p-3"><RateForm p={p} rate={r} today={today} /></div>}
           </li>
         ))}
       </ul>
-      <form key={editing?.id ?? `new${p.rates.length}`} action={saveRate} className="flex flex-col gap-2">
-        <input type="hidden" name="type_id" value={p.id} />{editing && <input type="hidden" name="id" value={editing.id} />}
-        <Field label={editing ? "Edit rate (฿)" : "New rate (฿)"}><input name="rate" defaultValue={editing ? Number(editing.rate) : ""} required inputMode="decimal" className={`${inputCls} !w-32`} /></Field>
-        <div className="flex flex-col gap-1"><span className="text-[13px] font-medium text-slate-600">From</span><DatePick name="from_date" defaultValue={editing?.from_date ?? today} label="Rate from" /></div>
-        <div className={formEnd}>{editing && <Cancel href={`/admin/types?edit=${p.id}`} />}<Submit>{editing ? "Save changes" : "Save new rate"}</Submit></div>
-      </form>
+      <RateForm key={`new${p.rates.length}`} p={p} today={today} />
     </Box>
+  );
+}
+
+function RateForm({ p, rate, today }: { p: Piece; rate?: Rate; today: string }) {
+  return (
+    <form action={saveRate} className="flex flex-col gap-2">
+      <input type="hidden" name="type_id" value={p.id} />{rate && <input type="hidden" name="id" value={rate.id} />}
+      <Field label={rate ? "Edit rate (฿)" : "New rate (฿)"}><input name="rate" defaultValue={rate ? Number(rate.rate) : ""} required inputMode="decimal" className={`${inputCls} !w-32`} /></Field>
+      <div className="flex flex-col gap-1"><span className="text-[13px] font-medium text-slate-600">From</span><DatePick name="from_date" defaultValue={rate?.from_date ?? today} label="Rate from" /></div>
+      <div className={formEnd}>{rate && <Cancel href={`/admin/types?edit=${p.id}`} />}<Submit>{rate ? "Save changes" : "Save new rate"}</Submit></div>
+    </form>
   );
 }
 

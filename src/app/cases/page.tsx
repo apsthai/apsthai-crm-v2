@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { btn, btnMain } from "@/components/buttons";
+import { btnMain } from "@/components/buttons";
 import { AppShell } from "@/components/app-shell";
 import { AutoSubmit } from "@/components/auto-submit";
 import { inputCls } from "@/components/fields";
 import { Flash } from "@/components/flash";
 import { getMe, seesAll } from "@/lib/auth";
 import { fmtMonth, todayBangkok } from "@/lib/dates";
+import { Pill } from "@/components/pill";
 import { dueText } from "../sent/shared";
 
 type Params = { scope?: string; status?: string; service?: string; intake?: string; q?: string; sort?: string; dir?: string; ok?: string; consent?: string };
@@ -78,7 +79,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
   const nextOf = (r: Row) => {
     const t = nextTask.get(r.id);
     const active = STATUS.active.includes(r.overall_status);
-    return { active, title: t?.title ?? "No next step", due: t ? dueText(t.due_date, today) : "", late: !!t && t.due_date < today };
+    return { active, title: t?.title ?? "No next step", due: t ? dueText(t.due_date, today) : "", red: t ? t.due_date < today : active };
   };
 
   const link = (over: Params) => {
@@ -116,21 +117,20 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
           {sp.sort && <input type="hidden" name="sort" value={sp.sort} />}
           {sp.dir && <input type="hidden" name="dir" value={sp.dir} />}
           <input name="q" defaultValue={sp.q ?? ""} placeholder="Search student name" aria-label="Search student name" className={`${inputCls} flex-[1_1_200px] !w-auto`} />
-          <select name="service" defaultValue={sp.service ?? ""} aria-label="Service" className={`${inputCls} !w-auto`}>
+          <select key={`s${sp.service}`} name="service" defaultValue={sp.service ?? ""} aria-label="Service" className={`${inputCls} !w-auto`}>
             <option value="">All services</option>
             {(catsRes.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name_en}</option>)}
           </select>
-          <select name="intake" defaultValue={sp.intake ?? ""} aria-label="Intake" className={`${inputCls} !w-auto`}>
+          <select key={`i${sp.intake}`} name="intake" defaultValue={sp.intake ?? ""} aria-label="Intake" className={`${inputCls} !w-auto`}>
             <option value="">All intakes</option>
             {intakes.map((i) => <option key={i} value={i}>{fmtMonth(i)}</option>)}
           </select>
-          <button className={`${btn} self-center`}>Filter</button>
         </AutoSubmit>
       </div>
 
       {/* On a phone: one card for each case. */}
       <div className="flex flex-col gap-3 md:hidden">
-        <p className="text-[13px] text-slate-500">{rows.length} {rows.length === 1 ? "case" : "cases"}</p>
+        <p className="text-[13px] text-slate-500">{rows.length ? `${rows.length} ${rows.length === 1 ? "case" : "cases"}` : "No cases match."}</p>
         {rows.map((r) => {
           const n = nextOf(r);
           return (
@@ -139,8 +139,8 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
                 {!r.student.pdpa_consent_date && <span title="No PDPA consent yet" aria-label="No PDPA consent yet" className="ml-1.5 inline-block size-2 rounded-full bg-amber-500 align-middle" />}</span>
                 <span className="text-[13px] text-slate-500">{staffOf(r) || "nobody yet"}</span></span>
               <span className="flex items-center justify-between gap-3"><span className="text-slate-600">{r.category.name_en} · {fmtMonth(r.intake)}</span>
-                <span className="rounded-full bg-navy-50 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-navy">{prog.get(r.id)?.furthest_stage_en ?? "Not started"}</span></span>
-              {n.active && <span className={`flex justify-between gap-3 border-t border-slate-100 pt-2 text-[13px] ${n.late ? "font-semibold text-brand-red" : "text-slate-600"}`}><span className="min-w-0 break-words">{n.title}</span><span className="flex-none">{n.due}</span></span>}
+                <Pill tone={prog.get(r.id)?.furthest_stage_en ? "blue" : "yellow"}>{prog.get(r.id)?.furthest_stage_en ?? "Not started"}</Pill></span>
+              {n.active && <span className={`flex justify-between gap-3 border-t border-slate-100 pt-2 text-[13px] ${n.red ? "font-semibold text-brand-red" : "text-slate-600"}`}><span className="min-w-0 break-words">{n.title}</span><span className="flex-none">{n.due}</span></span>}
             </Link>
           );
         })}
@@ -166,7 +166,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
           </thead>
           <tbody>
             {rows.length === 0 && (
-              <tr><td colSpan={7} className="px-4 py-6 text-slate-400">No cases match.</td></tr>
+              <tr><td colSpan={7} className="px-4 py-3 text-slate-500">No cases match.</td></tr>
             )}
             {rows.map((r) => {
               const p = prog.get(r.id);
@@ -180,7 +180,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
                   <td className="border-b border-slate-100 px-4 py-3">{p?.furthest_stage_en ?? "Not started"}</td>
                   <td className="border-b border-slate-100 px-4 py-3 text-right">{p ? `${Math.round(Number(p.probability_pct))}%` : ""}</td>
                   <td className="border-b border-slate-100 px-4 py-3 text-slate-600">{r.case_staff.filter((s) => !s.end_date).map((s) => s.staff.codename).join(", ") || "-"}</td>
-                  <td className={`border-b border-slate-100 px-4 py-3 text-[13px] ${n.late || (n.active && !n.due) ? "font-semibold text-brand-red" : "text-slate-700"}`}>
+                  <td className={`border-b border-slate-100 px-4 py-3 text-[13px] ${n.red ? "font-semibold text-brand-red" : "text-slate-700"}`}>
                     {n.due ? `${n.title} · ${n.due}` : n.active ? n.title : "-"}
                   </td>
                 </tr>

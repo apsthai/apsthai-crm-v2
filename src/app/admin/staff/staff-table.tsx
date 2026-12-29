@@ -6,6 +6,8 @@ import { btn, btnMain, btnSmall, formEnd } from "@/components/buttons";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
 import { fmtDate } from "@/lib/dates";
+import { Pill, type Tone } from "@/components/pill";
+import { rowForm, stickyEdit, stickyName } from "@/components/table";
 import { Leaving, type LeavingInfo } from "./leaving";
 import { LoginActions } from "./login-actions";
 import { DeleteButton } from "@/components/delete-button";
@@ -54,23 +56,23 @@ export function StaffTable({ rows: all, cycle, cycles, meId, today, edit }:
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[960px] border-collapse text-sm">
           <thead>
-            <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
+            <tr className="bg-white text-left text-xs tracking-wide text-slate-500 uppercase">
               {["Name", "Company", "Type", "Handles cases", "KPI points", "Login", "Leaving date", ""].map((h, i) => (
-                <th key={i} className={`border-b border-slate-200 px-4 py-2.5 font-semibold ${i === 4 ? "text-right" : ""}`}>{h}</th>
+                <th key={i} className={`border-b border-slate-200 px-4 py-2.5 font-semibold ${i === 4 ? "text-right" : i === 0 ? stickyName : i === 7 ? stickyEdit : ""}`}>{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {rows.map((r) => {
               const open = editing === r.id;
-              const login = hasLeft(r) ? ["Left", "bg-slate-100 text-slate-600"] : !r.auth_user_id ? ["No login", "bg-slate-100 text-slate-600"]
-                : r.active ? ["Can sign in", "bg-emerald-50 text-emerald-700"] : ["Switched off", "bg-red-50 text-brand-red"];
+              const login: [string, Tone] = hasLeft(r) ? ["Left", "grey"] : !r.auth_user_id ? ["No login", "grey"]
+                : r.active ? ["Can sign in", "green"] : ["Switched off", "grey"];
               return [
-                <tr key={r.id} className={open ? "bg-slate-50" : ""}>
-                  <td className="border-b border-slate-100 px-4 py-2.5">
+                <tr key={r.id} className={open ? "bg-slate-50" : "bg-white"}>
+                  <td className={`border-b border-slate-100 px-4 py-2.5 ${stickyName}`}>
                     <span className="font-medium text-slate-900">{r.codename}</span>
-                    {r.role === "admin" && <span className="ml-1.5 rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-semibold text-navy">Admin</span>}
-                    {r.role === "viewer" && <span className="ml-1.5 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800">Viewer</span>}
+                    {r.role === "admin" && <Pill tone="blue" className="ml-1.5">Admin</Pill>}
+                    {r.role === "viewer" && <Pill tone="blue" className="ml-1.5">Viewer</Pill>}
                     <div className="text-xs text-slate-500">{[r.firstname, r.lastname].filter(Boolean).join(" ")} · <span className="font-mono">{r.username}</span></div>
                   </td>
                   <td className="border-b border-slate-100 px-4 py-2.5">{r.org}</td>
@@ -81,12 +83,12 @@ export function StaffTable({ rows: all, cycle, cycles, meId, today, edit }:
                       className="w-20 rounded-lg border border-slate-300 px-2 py-1 text-right" />
                   </td>
                   <td className="border-b border-slate-100 px-4 py-2.5">
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${login[1]}`}>{login[0]}</span>
+                    <Pill tone={login[1]}>{login[0]}</Pill>
                   </td>
                   <td className="border-b border-slate-100 px-4 py-2.5 whitespace-nowrap">
-                    {r.leaving.leaving_date ? <span className="rounded-full bg-navy-50 px-2 py-0.5 text-xs font-semibold text-navy">{fmtDate(r.leaving.leaving_date)}</span> : "-"}
+                    {r.leaving.leaving_date ? <Pill tone={hasLeft(r) ? "grey" : "yellow"}>{fmtDate(r.leaving.leaving_date)}</Pill> : "-"}
                   </td>
-                  <td className="border-b border-slate-100 px-4 py-2.5 text-right">
+                  <td className={`border-b border-slate-100 px-4 py-2.5 text-right ${stickyEdit}`}>
                     <button type="button" data-edit onClick={() => setEditing(open ? null : r.id)} aria-expanded={open}
                       className={btnSmall}>{open ? "Close" : "Edit"}</button>
                   </td>
@@ -94,7 +96,7 @@ export function StaffTable({ rows: all, cycle, cycles, meId, today, edit }:
                 open && (
                   <tr key={`${r.id}-edit`} className="bg-slate-50">
                     <td colSpan={8} className="border-b border-slate-200 px-4 pt-1 pb-4">
-                      <div className="flex flex-col gap-3">
+                      <div className={`flex flex-col gap-3 ${rowForm}`}>
                       <div className="flex flex-wrap items-start gap-x-6 gap-y-4 rounded-lg border border-slate-200 bg-white p-4">
                         <form action={updateStaff} className="grid min-w-0 flex-[999_1_520px] gap-3 sm:grid-cols-3">
                           <input type="hidden" name="id" value={r.id} />
@@ -174,7 +176,7 @@ export function AddStaff({ cycle }: { cycle: string }) {
             <option value="staff">Staff</option><option value="viewer">Viewer (view only)</option><option value="admin">Admin</option>
           </select>
         </Field>
-        <Field label={`KPI points ${cycleLabel(cycle)} (blank = none)`}><input name="kpi" inputMode="decimal" className={inputCls} /></Field>
+        <Field label={`KPI points ${cycleLabel(cycle)} (optional)`}><input name="kpi" inputMode="decimal" className={inputCls} /></Field>
         <div className="flex justify-end sm:col-span-4"><Submit>Add staff</Submit></div>
       </form>
     </section>

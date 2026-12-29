@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { Field, inputCls } from "@/components/fields";
 import { fmtDate } from "@/lib/dates";
+import { Pill } from "@/components/pill";
 import { type ActivityRow, baht, STATES, type State } from "./shared";
 
 const th = "border-b border-slate-200 px-4 py-2.5 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase";
@@ -43,7 +44,7 @@ export function ActivityTable({ rows, today, payIfNow }: { rows: ActivityRow[]; 
             <tbody>
               {shown.map((r) => {
                 const [label, look] = STATES[r.state as State];
-                const chip = <span className={`rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${look}`}>{label}</span>;
+                const chip = <Pill tone={look}>{label}</Pill>;
                 return (
                   <tr key={r.id}>
                     <td className={`${td} break-words`}>

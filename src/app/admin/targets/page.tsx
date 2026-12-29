@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { btnSmall, formEnd } from "@/components/buttons";
+import { formEnd } from "@/components/buttons";
 import { AppShell } from "@/components/app-shell";
 import { Flash } from "@/components/flash";
 import { Submit } from "@/components/submit";
@@ -7,6 +7,9 @@ import { getMe, seesAll } from "@/lib/auth";
 import { loadCycles } from "@/lib/cycle-data";
 import { cycleOf, cycleStarting, todayBangkok } from "@/lib/dates";
 import { fmtTHB } from "@/lib/money";
+import { AutoSubmit } from "@/components/auto-submit";
+import { inputCls } from "@/components/fields";
+import { Pill } from "@/components/pill";
 import { AdminHeader } from "../tabs";
 import { saveTargets } from "./actions";
 
@@ -45,12 +48,11 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
             <h2 className="text-base font-semibold">Targets {label(cycle)}</h2>
             <p className="text-[13px] text-slate-500">Shown on the Flight Deck. Leave a box blank for no target.</p>
           </div>
-          <form className="flex items-center gap-2 text-sm" action="/admin/targets">
-            <select name="cycle" defaultValue={cycle.slice(0, 4)} aria-label="Cycle" className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5">
+          <AutoSubmit className="flex items-center gap-2 text-sm" action="/admin/targets">
+            <select key={cycle} name="cycle" defaultValue={cycle.slice(0, 4)} aria-label="Cycle" className={inputCls}>
               {[y + 1, y, y - 1].map((v) => <option key={v} value={v}>{label(`${v}-09-01`)}</option>)}
             </select>
-            <button className={btnSmall}>Show</button>
-          </form>
+          </AutoSubmit>
         </div>
         <form action={saveTargets} className="flex flex-col gap-4">
           <input type="hidden" name="cycle" value={cycle} />
@@ -71,7 +73,7 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
             <tbody>
               {cats.map((c) => (
                 <tr key={c.id}>
-                  <td className="border-b border-slate-100 px-2 py-2">{c.name_en}{!c.active && <span className="ml-2 text-xs text-slate-400">Hidden</span>}</td>
+                  <td className="border-b border-slate-100 px-2 py-2">{c.name_en}{!c.active && <Pill tone="grey" className="ml-2">Hidden</Pill>}</td>
                   <td className="border-b border-slate-100 px-2 py-2 text-right">
                     <input name={`cases_${c.id}`} inputMode="numeric" defaultValue={t.get(c.id)?.cases ?? ""} aria-label={`Target for ${c.name_en}`} className={box} />
                   </td>

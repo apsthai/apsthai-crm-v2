@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { btn, btnMain, btnSmall } from "@/components/buttons";
+import { btn, btnMain, btnSmall, formEnd } from "@/components/buttons";
 import { AppShell, Card, Tile, TodayTabs } from "@/components/app-shell";
 import { DeleteButton } from "@/components/delete-button";
 import { Field, inputCls } from "@/components/fields";
@@ -9,6 +9,8 @@ import { Submit } from "@/components/submit";
 import { getMe, notLeft } from "@/lib/auth";
 import { addDays, daysBetween, fmtDate, todayBangkok } from "@/lib/dates";
 import { loadWorkload, personLoad } from "@/lib/workload";
+import { Empty } from "@/components/messages";
+import { Pill } from "@/components/pill";
 import { deleteNotice, saveNotice } from "./actions";
 
 const DAYS = 7; // the same for everybody: some people work Saturday and Sunday and are off on two other days (owner, 29 Dec 2026)
@@ -60,8 +62,15 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const sent = (sentRes.data ?? []).map((w) => dayOf(w.created_at as string));
   const thisWeek = sent.filter((d) => d >= monday).length;
   const editing = notices.find((n) => n.id === sp.notice);
-  const form = sp.notice === "new" || editing;
+  const noticeForm = (n?: { id: string; body: string }) => (
+    <form key={n?.id ?? "new"} action={saveNotice} className="my-3 flex w-full flex-col gap-3 rounded-lg bg-slate-50 p-3">
+      {n && <input type="hidden" name="id" value={n.id} />}
+      <Field label={n ? "Edit notice" : "New notice"}><textarea name="body" required rows={2} maxLength={500} defaultValue={n?.body} placeholder="What the team needs to know" className={inputCls} /></Field>
+      <div className={formEnd}><Link href="/team" scroll={false} className={btn}>Cancel</Link><Submit>{n ? "Save changes" : "Send notice"}</Submit></div>
+    </form>
+  );
 
+  const lastPill = (r: (typeof rows)[number]) => <Pill tone={r.ago === 0 ? "green" : r.ago !== null && r.ago <= 3 ? "blue" : "yellow"}>{r.last}</Pill>;
   const th = "border-b border-slate-200 px-3 py-2 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase";
   const td = "border-b border-slate-100 px-3 py-2.5";
   return (
@@ -86,14 +95,22 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       </div>
 
       <Card>
-        <div className="relative overflow-x-auto">
+        <div className="flex flex-col md:hidden">
+          {rows.map((r) => (
+            <div key={r.id} className="flex flex-col gap-1.5 border-b border-slate-100 py-3 text-sm">
+              <span className="flex items-center justify-between gap-3"><Link href={`/reminders?staff=${r.id}`} className="font-semibold text-navy hover:underline">{r.codename}</Link>{lastPill(r)}</span>
+              <span className="text-[13px] text-slate-600">Used {r.used} of {lastDays.length} days · {r.open} open · <span className={r.late ? "font-semibold text-brand-red" : ""}>{r.late} late</span>{r.notice !== "-" && ` · notice: ${r.notice.toLowerCase()}`}</span>
+            </div>
+          ))}
+        </div>
+        <div className="relative hidden overflow-x-auto md:block">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead><tr><th className={th}>Name</th><th className={th}>Last opened</th><th className={th}>Days used, last {DAYS} days</th><th className={th}>Open work</th><th className={th}>Late</th><th className={th}>Latest notice</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className={td}><Link href={`/reminders?staff=${r.id}`} className="font-semibold text-navy hover:underline">{r.codename}</Link><div className="text-[13px] text-slate-500">{r.employment === "part_time" ? "Part-time" : "Full-time"}</div></td>
-                  <td className={td}><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${r.ago === 0 ? "bg-emerald-50 text-emerald-700" : r.ago !== null && r.ago <= 3 ? "bg-navy-50 text-navy" : "bg-amber-50 text-amber-800"}`}>{r.last}</span></td>
+                  <td className={td}>{lastPill(r)}</td>
                   <td className={td}>{r.used} of {lastDays.length}</td>
                   <td className={td}>{r.open}</td>
                   <td className={`${td} ${r.late ? "font-semibold text-brand-red" : ""}`}>{r.late}</td>
@@ -108,15 +125,8 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
 
       <section id="notices">
         <Card title="Notices" sub="A notice stays on everyone's Today until they press I have read this.">
-          {form && (
-            <form key={editing?.id ?? "new"} action={saveNotice} className="mb-4 flex flex-wrap items-end gap-2 rounded-lg bg-slate-50 p-3">
-              {editing && <input type="hidden" name="id" value={editing.id} />}
-              <Field label={editing ? "Edit notice" : "New notice"} className="flex-[1_1_320px]"><textarea name="body" required rows={2} maxLength={500} defaultValue={editing?.body} placeholder="What the team needs to know" className={inputCls} /></Field>
-              <Link href="/team#notices" className={btn}>Cancel</Link>
-              <Submit>{editing ? "Save changes" : "Send notice"}</Submit>
-            </form>
-          )}
-          {notices.length === 0 ? <p className="py-2 text-sm text-slate-400">No notices yet.</p> : (
+          {sp.notice === "new" && noticeForm()}
+          {notices.length === 0 ? <Empty>No notices yet.</Empty> : (
             <div className="flex flex-col">
               {notices.map((n) => (
                 <div key={n.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-100 py-3 text-sm last:border-0">
@@ -124,9 +134,10 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                   <span className="text-[13px] text-slate-500">{fmtDate(dayOf(n.created_at))}</span>
                   <span className="text-[13px] text-slate-500">Read by {meant(n).filter((s) => hasRead(n, s.id)).length} of {meant(n).length}</span>
                   <span className="flex flex-wrap items-center gap-2">
-                    <Link href={`/team?notice=${n.id}#notices`} aria-label={`Edit: ${n.body}`} className={btnSmall}>Edit</Link>
+                    <Link href={`/team?notice=${n.id}`} scroll={false} aria-label={`Edit: ${n.body}`} className={btnSmall}>Edit</Link>
                     <DeleteButton action={deleteNotice} fields={{ id: n.id }} question="Delete this notice?" small />
                   </span>
+                  {editing?.id === n.id && noticeForm(n)}
                 </div>
               ))}
             </div>

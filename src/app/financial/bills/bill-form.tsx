@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
-import { btn, btnRedSmall, btnSmall } from "@/components/buttons";
+import { btn, btnRedSmall, btnSmall, formEnd } from "@/components/buttons";
 import { DatePick } from "@/components/date-pick";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
 import { n2 } from "@/lib/fin";
+import { ErrorBox } from "@/components/messages";
+import { Pill } from "@/components/pill";
 import { saveBill } from "./actions";
 
 export type Bill = {
@@ -130,15 +132,15 @@ export function BillForm({ bill: b, activities, suppliers, today }: { bill?: Bil
             </div>
           ))}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3 text-sm">
-            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${match ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
-              {match ? "Matches the bill" : !bill ? "Type the bill total" : sum < bill ? `${currency} ${f(bill - sum)} left` : `${currency} ${f(sum - bill)} too much`}</span>
+            <Pill tone={match ? "green" : "yellow"}>
+              {match ? "Matches the bill" : !bill ? "Type the bill total" : sum < bill ? `${currency} ${f(bill - sum)} left` : `${currency} ${f(sum - bill)} too much`}</Pill>
             <span>{currency} <b>{f(sum)}</b> · THB {f(T.reduce((x, v) => x + v, 0))} + tax {f(X.reduce((x, v) => x + v, 0))} = <b>฿{f(T.reduce((x, v) => x + v, 0) + X.reduce((x, v) => x + v, 0))}</b></span>
           </div>
         </div>
         <p className="text-[13px] text-slate-500">The lines must add up to the bill before it can be saved. THB and tax are shared by the amount of each line.</p>
       </section>
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {(msg || error) && <span role="alert" className="mr-auto text-[13px] text-brand-red">{msg || error}</span>}
+      <ErrorBox>{msg || error}</ErrorBox>
+      <div className={formEnd}>
         {b && <Link href="/financial/bills" className={btn}>Cancel</Link>}
         <Submit busy={busy}>{b ? "Save changes" : "Save bill"}</Submit>
       </div>

@@ -1,12 +1,14 @@
 import { redirect } from "next/navigation";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, Tile } from "@/components/app-shell";
 import { Flash } from "@/components/flash";
 import { getMe, seesAll } from "@/lib/auth";
 import { addDays, addMonths, daysBetween, fmtDate, fmtMonth, monthStart, todayBangkok } from "@/lib/dates";
 import { flatRv, latestRates, RV_SELECT, type RvRaw } from "@/lib/fin-data";
-import { fmtTHB, toTHB } from "@/lib/money";
+import { toTHB } from "@/lib/money";
+import { baht } from "@/lib/fin";
+import type { CaseOption } from "@/components/case-pick";
 import { FinHeader } from "./tabs";
-import { AddByHand, type CaseOption, CollectTable } from "./collect-table";
+import { AddByHand, CollectTable } from "./collect-table";
 
 export default async function CollectPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
   const { supabase: sb, me } = await getMe();
@@ -54,36 +56,27 @@ export default async function CollectPage({ searchParams }: { searchParams: Prom
     student: { codename: string; nickname: string; firstname: string | null; lastname: string | null } | null;
     category: { name_en: string } | null; applications: { product: { school: { name: string } | null } | null }[];
     case_staff: { end_date: string | null; staff: { codename: string } | null }[] };
-  const cases: CaseOption[] = ((casesRes.data ?? []) as unknown as C[]).map((c) => {
+  const cases: (CaseOption & { done: boolean })[] = ((casesRes.data ?? []) as unknown as C[]).map((c) => {
     const schools = [...new Set(c.applications.map((a) => a.product?.school?.name).filter(Boolean))].join(", ");
     const st = c.student;
     return {
-      id: c.id, student: st?.codename ?? "?", service: c.category?.name_en ?? "", intake: c.intake ? fmtMonth(c.intake) : "",
-      schools, staff: c.case_staff.filter((x) => !x.end_date).map((x) => x.staff?.codename).filter(Boolean).join(", "),
-      done: c.overall_status === "success",
-      search: [st?.codename, st?.nickname, st?.firstname, st?.lastname, schools].filter(Boolean).join(" ").toLowerCase(),
+      id: c.id, label: st?.codename ?? "?", done: c.overall_status === "success",
+      sub: [c.category?.name_en, c.intake && fmtMonth(c.intake), schools, c.overall_status === "success" && "Successful", c.case_staff.filter((x) => !x.end_date).map((x) => x.staff?.codename).filter(Boolean).join(", ")].filter(Boolean).join(" · "),
+      search: [st?.codename, st?.nickname, st?.firstname, st?.lastname, schools].filter(Boolean).join(" "),
     };
-  });
+  }).sort((a, b) => Number(b.done) - Number(a.done)); // successful cases first
 
   const tiles = [
-    ["Not billed yet", fmtTHB(notBilled), `${rows.length} ${rows.length === 1 ? "amount" : "amounts"}${followDue ? ` · ${followDue} to follow up` : ""} · incl. VAT, at today's rates`],
-    ["Billed, waiting for money", fmtTHB(waitingTHB), `${waiting.length} ${waiting.length === 1 ? "invoice" : "invoices"}${over30 ? ` · ${over30} over 30 days` : ""}`],
-    ["Money in this month", fmtTHB(moneyIn), `${fmtMonth(today)} · ${receipts} ${receipts === 1 ? "receipt" : "receipts"}`],
+    ["Not billed yet", baht(notBilled), `${rows.length} ${rows.length === 1 ? "amount" : "amounts"}${followDue ? ` · ${followDue} to follow up` : ""} · incl. VAT, at today's rates`],
+    ["Billed, waiting for money", baht(waitingTHB), `${waiting.length} ${waiting.length === 1 ? "invoice" : "invoices"}${over30 ? ` · ${over30} over 30 days` : ""}`],
+    ["Money in this month", baht(moneyIn), `${fmtMonth(today)} · ${receipts} ${receipts === 1 ? "receipt" : "receipts"}`],
   ];
 
   return (
     <AppShell active="/financial">
       <FinHeader active="/financial" />
       <Flash ok={sp.ok} err={sp.err} />
-      <div className="grid gap-3 sm:grid-cols-3">
-        {tiles.map(([label, value, sub]) => (
-          <div key={label} className="rounded-xl border border-slate-200 bg-white px-5 py-4">
-            <div className="text-[13px] text-slate-500">{label}</div>
-            <div className="mt-1 text-2xl font-semibold text-slate-900">{value}</div>
-            <div className="mt-0.5 text-xs text-slate-500">{sub}</div>
-          </div>
-        ))}
-      </div>
+      <div className="flex flex-wrap gap-3">{tiles.map(([label, value, sub]) => <Tile key={label} label={label} value={value} sub={sub} />)}</div>
       {missing && <p className="text-xs text-amber-700">Some currencies have no exchange rate yet, so they count as zero above.</p>}
       {/* The key changes when any amount changes, so an open edit panel closes after saving. */}
       <CollectTable key={rows.map((r) => [r.id, r.type, r.amount, r.currency, r.followUpOn, r.followUpNote].join(":")).join("|")} rows={rows.map((r) => ({ ...r, approved: fmtDate(r.createdAt.slice(0, 10)) }))}

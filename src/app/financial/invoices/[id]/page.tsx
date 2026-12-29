@@ -9,6 +9,7 @@ import { getMe, seesAll } from "@/lib/auth";
 import { fmtDate } from "@/lib/dates";
 import { money, n2, round2, STATUS_LOOK, thaiTotals } from "@/lib/fin";
 import { flatRv, RV_SELECT, type RvRaw } from "@/lib/fin-data";
+import { Pill } from "@/components/pill";
 import { cancelInvoice, deleteDraft, deletePayment, issueInvoice } from "../../actions";
 
 export default async function InvoicePage({ params, searchParams }:
@@ -44,7 +45,7 @@ export default async function InvoicePage({ params, searchParams }:
           <Link href="/financial/invoices" className="text-sm text-navy hover:underline">← Invoices</Link>
           <h1 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-semibold text-slate-900">
             {inv.invoice_no ?? "Draft invoice"}
-            <span className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${look[1]}`}>{look[0]}</span>
+            <Pill tone={look[1]}>{look[0]}</Pill>
           </h1>
         </div>
         <div className="flex flex-wrap gap-2">

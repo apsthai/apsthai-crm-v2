@@ -2,17 +2,18 @@
 
 import { startTransition, useActionState, useState } from "react";
 import Link from "next/link";
-import { btn } from "@/components/buttons";
+import { btn, formEnd } from "@/components/buttons";
 import { CasePick, type CaseOption } from "@/components/case-pick";
-import { DatePick } from "@/components/date-pick";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
+import { ErrorBox } from "@/components/messages";
+import { WhenPick } from "@/components/when-pick";
 import { saveWork } from "./actions";
 import type { From } from "./shared";
 
 export type WorkIn = { id: string | null; caseId: string; noCase: boolean; title: string; details: string; to: string; due: string };
 
-export function WorkForm({ work, cases, people, cancel, from }: { work: WorkIn; cases: CaseOption[]; people: { id: string; codename: string }[]; cancel: string; from: From }) {
+export function WorkForm({ work, cases, people, cancel, from, today }: { work: WorkIn; cases: CaseOption[]; people: { id: string; codename: string }[]; cancel: string; from: From; today: string }) {
   const [err, action, busy] = useActionState(saveWork, null);
   const [caseId, setCase] = useState(work.caseId);
   const [none, setNone] = useState(work.noCase);
@@ -31,11 +32,11 @@ export function WorkForm({ work, cases, people, cancel, from }: { work: WorkIn; 
             {people.map((p) => <option key={p.id} value={p.id}>{p.codename}</option>)}
           </select>
         </Field>
-        <div className="flex flex-col gap-1"><span className="text-[13px] font-medium text-slate-600">Due</span><DatePick name="due" defaultValue={work.due} label="Due" /></div>
+        <div className="flex flex-col gap-1"><span className="text-[13px] font-medium text-slate-600">Due</span><WhenPick name="due" today={today} value={work.id ? work.due : undefined} label="Due" /></div>
       </div>
       <p className="text-[13px] text-slate-500">No ID card numbers or health details, as in Notes.</p>
-      {err && <p role="alert" className="text-sm text-brand-red">{err}</p>}
-      <div className="flex flex-wrap justify-end gap-2">
+      <ErrorBox>{err}</ErrorBox>
+      <div className={formEnd}>
         <Link href={cancel} className={btn}>Cancel</Link>
         <Submit busy={busy}>{work.id ? "Save changes" : "Send"}</Submit>
       </div>

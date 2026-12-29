@@ -4,22 +4,24 @@ import { Card } from "@/components/app-shell";
 import { fmtDate, fmtMonth } from "@/lib/dates";
 import { n2 } from "@/lib/fin";
 import { fmtPoints, fmtTHB } from "@/lib/money";
+import { stickyName } from "@/components/table";
 import type { CycleData, Pace } from "@/lib/cycle-data";
+import { Pill, type Tone } from "@/components/pill";
 import type { loadFlightDeck } from "./flight-data";
 
 type FD = Awaited<ReturnType<typeof loadFlightDeck>>;
 
-const CHIP: Record<Exclude<Pace, null>, [string, string]> = {
-  ahead: ["Ahead", "bg-green-100 text-green-800"],
-  on: ["On pace", "bg-green-100 text-green-800"],
-  behind: ["Behind", "bg-red-100 text-red-700"],
-  waiting: ["Counts at intake", "bg-slate-100 text-slate-500"],
-  future: ["Not started", "bg-slate-100 text-slate-500"],
+const CHIP: Record<Exclude<Pace, null>, [string, Tone]> = {
+  ahead: ["Ahead", "green"],
+  on: ["On pace", "green"],
+  behind: ["Behind", "red"],
+  waiting: ["Counts at intake", "yellow"],
+  future: ["Not started", "yellow"],
 };
 
 function Chip({ pace, none = "No target" }: { pace: Pace; none?: string }) {
-  const [text, cls] = pace ? CHIP[pace] : [none, "bg-slate-100 text-slate-500"];
-  return <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${cls}`}>{text}</span>;
+  const [text, tone]: [string, Tone] = pace ? CHIP[pace] : [none, "grey"];
+  return <Pill tone={tone}>{text}</Pill>;
 }
 
 // Progress bar with a red line where we should be by today.
@@ -66,15 +68,15 @@ export function FlightDeck({ fd, cy, current }: { fd: FD; cy: CycleData[]; curre
       <div className="flex flex-wrap items-start gap-5">
         <Card title="2. Money" className="flex-[1_1_520px]">
           <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
-            <div><div className="text-[13px] text-slate-500">Money in this month</div><div className="text-2xl font-semibold">{fmtTHB(m.month)}</div>
+            <div><div className="text-[13px] text-slate-500">Money in this month</div><div className="text-[28px] leading-tight font-semibold">{fmtTHB(m.month)}</div>
               <div className="text-[13px] text-slate-500">Last month {fmtTHB(m.lastMonth)} · {m.dayOfMonth} of {m.daysInMonth} days gone</div></div>
             <Link href="/financial/invoices"><div className="text-[13px] text-slate-500">Overdue (invoice over 30 days)</div>
-              <div className={`text-2xl font-semibold ${m.overdue.length ? "text-brand-red" : ""}`}>{m.overdue.length} {m.overdue.length === 1 ? "invoice" : "invoices"}</div>
+              <div className={`text-[28px] leading-tight font-semibold ${m.overdue.length ? "text-brand-red" : ""}`}>{m.overdue.length} {m.overdue.length === 1 ? "invoice" : "invoices"}</div>
               <div className="text-[13px] text-slate-500">{m.overdue.length === 1 ? `${m.overdue[0].currency} ${n2(m.overdue[0].amount)} · ${m.overdue[0].who} · since ${fmtDate(m.overdue[0].date)}`
                 : m.overdue.length ? `Oldest since ${fmtDate(m.overdue[0].date)}` : "Nothing overdue"}</div></Link>
-            <Link href="/financial"><div className="text-[13px] text-slate-500">To bill in the next 7 days</div><div className="text-2xl font-semibold">{m.billSoon}</div>
+            <Link href="/financial"><div className="text-[13px] text-slate-500">To bill in the next 7 days</div><div className="text-[28px] leading-tight font-semibold">{m.billSoon}</div>
               <div className="text-[13px] text-slate-500">From &quot;Remind me on&quot; and instalment months</div></Link>
-            <Link href="/financial"><div className="text-[13px] text-slate-500">Not billed yet</div><div className="text-2xl font-semibold">{fmtTHB(m.notBilled)}</div>
+            <Link href="/financial"><div className="text-[13px] text-slate-500">Not billed yet</div><div className="text-[28px] leading-tight font-semibold">{fmtTHB(m.notBilled)}</div>
               <div className="text-[13px] text-slate-500">{m.notBilledCount} amounts{m.toConfirm ? ` · ${m.toConfirm} to confirm` : ""}{m.missing ? " · some currencies have no rate" : ""}</div></Link>
           </div>
         </Card>
@@ -82,7 +84,7 @@ export function FlightDeck({ fd, cy, current }: { fd: FD; cy: CycleData[]; curre
         <Card title="3. Closing in the next 90 days" sub="Active cases by intake · expected = value × chance of closing" className="flex-[1_1_520px]">
           {fd.closing.length === 0 ? <p className="text-sm text-slate-500">No active case with an intake in the next 90 days.</p> : (
             <table className="w-full border-collapse text-sm">
-              <thead><tr className="text-left"><th className={th}>Intake</th><th className={`${th} text-right`}>Cases</th><th className={th}>Furthest stage</th><th className={`${th} text-right`}>Expected</th></tr></thead>
+              <thead><tr className="bg-white text-left"><th className={th}>Intake</th><th className={`${th} text-right`}>Cases</th><th className={th}>Furthest stage</th><th className={`${th} text-right`}>Expected</th></tr></thead>
               <tbody>
                 {fd.closing.map((c) => (
                   <tr key={c.month}><td className={td}>{fmtMonth(c.month)}</td><td className={`${td} text-right`}>{c.cases}</td><td className={td}>{c.stages}</td><td className={`${td} text-right`}>{fmtTHB(c.expected)}</td></tr>
@@ -144,18 +146,18 @@ function CycleCard({ c, current }: { c: CycleData; current: boolean }) {
       </span>}>
       <div className="-mx-5 relative overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-sm">
-          <thead><tr className="text-left">
-            <th className={`${th} pl-5`}>Service</th><th className={`${th} text-right`}>Target</th><th className={`${th} text-right`}>Now</th>
+          <thead><tr className="bg-white text-left">
+            <th className={`${th} pl-5 ${stickyName}`}>Service</th><th className={`${th} text-right`}>Target</th><th className={`${th} text-right`}>Now</th>
             <th className={th}>Progress</th><th className={th}>Pace</th><th className={`${th} text-right`}>New this week</th><th className={`${th} pr-5 text-right`}>Active cases</th>
           </tr></thead>
           <tbody>
-            {c.services.length === 0 && <tr><td colSpan={7} className={`${td} pl-5 text-slate-400`}>No target, case or result in this cycle yet.</td></tr>}
+            {c.services.length === 0 && <tr><td colSpan={7} className={`${td} pl-5 text-slate-500`}>No target, case or result in this cycle yet.</td></tr>}
             {c.services.map((s) => (
-              <tr key={s.id}>
-                <td className={`${td} pl-5`}>{s.name}</td>
+              <tr key={s.id} className="bg-white">
+                <td className={`${td} pl-5 ${stickyName}`}>{s.name}</td>
                 <td className={`${td} text-right`}>{s.target ?? <span className="text-slate-400">–</span>}</td>
                 <td className={`${td} text-right font-semibold`}>{s.now}</td>
-                <td className={td}>{s.target ? <PaceBar pct={s.pct} mark={mark} /> : <span className="text-[13px] text-slate-400">Set a target in Admin</span>}</td>
+                <td className={td}>{s.target ? <PaceBar pct={s.pct} mark={mark} /> : <span className="text-[13px] text-slate-500">Set a target in Admin</span>}</td>
                 <td className={td}><Chip pace={s.pace} /></td>
                 <td className={`${td} text-right`}>{s.newWeek}</td>
                 <td className={`${td} pr-5 text-right`}>{s.active}</td>
@@ -181,22 +183,22 @@ function TeamCard({ c, current }: { c: CycleData; current: boolean }) {
       className="flex-[2_1_640px]">
       <div className="-mx-5 relative overflow-x-auto">
         <table className="w-full min-w-[620px] border-collapse text-sm">
-          <thead><tr className="text-left">
-            <th className={`${th} pl-5`}>Staff</th><th className={`${th} text-right`}>Points / KPI</th><th className={th}>Progress</th><th className={th}>Pace</th>
+          <thead><tr className="bg-white text-left">
+            <th className={`${th} pl-5 ${stickyName}`}>Staff</th><th className={`${th} text-right`}>Points / KPI</th><th className={th}>Progress</th><th className={th}>Pace</th>
             <th className={`${th} text-right`}>Active cases</th><th className={`${th} pr-5 text-right`}>New this week</th>
           </tr></thead>
           <tbody>
             {c.team.map((s) => (
-              <tr key={s.id}>
-                <td className={`${td} pl-5`}>{s.name}</td>
+              <tr key={s.id} className="bg-white">
+                <td className={`${td} pl-5 ${stickyName}`}>{s.name}</td>
                 <td className={`${td} text-right`}>{fmtPoints(s.points)} / {s.kpi !== null ? fmtPoints(s.kpi) : "–"}</td>
-                <td className={td}>{s.kpi !== null ? <PaceBar pct={s.pct} mark={mark} /> : <span className="text-[13px] text-slate-400">No KPI set</span>}</td>
+                <td className={td}>{s.kpi !== null ? <PaceBar pct={s.pct} mark={mark} /> : <span className="text-[13px] text-slate-500">No KPI set</span>}</td>
                 <td className={td}><Chip pace={s.pace} none="–" /></td>
                 <td className={`${td} text-right`}>{s.active}</td>
                 <td className={`${td} pr-5 text-right`}>{s.newWeek}</td>
               </tr>
             ))}
-            <tr><td className="px-3 py-2 pl-5 font-semibold">Team</td><td className="px-3 py-2 text-right font-semibold">{fmtPoints(c.teamPoints)}</td><td colSpan={4} /></tr>
+            <tr className="bg-white"><td className={`px-3 py-2 pl-5 font-semibold ${stickyName}`}>Team</td><td className="px-3 py-2 text-right font-semibold">{fmtPoints(c.teamPoints)}</td><td colSpan={4} /></tr>
           </tbody>
         </table>
       </div>
@@ -229,13 +231,13 @@ function CompareCycles({ a, b }: { a: CycleData; b: CycleData }) {
       <div className="-mx-5 relative overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-sm">
           <thead>
-            <tr className="text-left">
-              <th className={`${th} pl-5`} rowSpan={2}>Service</th>
+            <tr className="bg-white text-left">
+              <th className={`${th} pl-5 ${stickyName}`} rowSpan={2}>Service</th>
               <th className={`${th} text-center`} colSpan={3}>{head(a)}</th>
               <th className={`${th} text-center`} colSpan={3}>{head(b)}</th>
               <th className={`${th} pr-5 text-right`} rowSpan={2}>Change<div className="font-normal normal-case">successful</div></th>
             </tr>
-            <tr className="text-left">
+            <tr className="bg-white text-left">
               {[0, 1].map((i) => <Fragment key={i}><th className={`${th} text-right`}>Target</th><th className={`${th} text-right`}>Successful</th><th className={`${th} text-right`}>Active</th></Fragment>)}
             </tr>
           </thead>
@@ -243,8 +245,8 @@ function CompareCycles({ a, b }: { a: CycleData; b: CycleData }) {
             {ids.map((id) => {
               const x = get(a, id), y = get(b, id);
               return (
-                <tr key={id}>
-                  <td className={`${td} pl-5`}>{name.get(id)}</td>
+                <tr key={id} className="bg-white">
+                  <td className={`${td} pl-5 ${stickyName}`}>{name.get(id)}</td>
                   {[x, y].map((s, i) => <Fragment key={i}>
                     <td className={`${td} text-right`}>{s?.target ?? <span className="text-slate-400">–</span>}</td>
                     <td className={`${td} text-right font-semibold`}>{s?.now ?? 0}</td>
@@ -254,8 +256,8 @@ function CompareCycles({ a, b }: { a: CycleData; b: CycleData }) {
                 </tr>
               );
             })}
-            <tr className="font-semibold">
-              <td className="px-3 py-2 pl-5">All services</td>
+            <tr className="bg-white font-semibold">
+              <td className={`px-3 py-2 pl-5 ${stickyName}`}>All services</td>
               {[a, b].map((c, i) => <Fragment key={i}><td /><td className="px-3 py-2 text-right">{c.successful}</td><td className="px-3 py-2 text-right">{c.active}</td></Fragment>)}
               <td className="px-3 py-2 pr-5 text-right"><Change a={a.successful} b={b.successful} /></td>
             </tr>
@@ -264,15 +266,15 @@ function CompareCycles({ a, b }: { a: CycleData; b: CycleData }) {
       </div>
       <div className="-mx-5 mt-4 relative overflow-x-auto">
         <table className="w-full min-w-[620px] border-collapse text-sm">
-          <thead><tr className="text-left">
-            <th className={`${th} pl-5`}>Money (THB, incl. VAT)</th><th className={`${th} text-right`}>{short(a)}</th><th className={`${th} text-right`}>{short(b)}</th><th className={`${th} pr-5 text-right`}>Change</th>
+          <thead><tr className="bg-white text-left">
+            <th className={`${th} pl-5 ${stickyName}`}>Money (THB, incl. VAT)</th><th className={`${th} text-right`}>{short(a)}</th><th className={`${th} text-right`}>{short(b)}</th><th className={`${th} pr-5 text-right`}>Change</th>
           </tr></thead>
           <tbody>
             {money.map(([label, f]) => {
               const x = f(a), y = f(b);
               return (
-                <tr key={label}>
-                  <td className={`${td} pl-5`}>{label}</td>
+                <tr key={label} className="bg-white">
+                  <td className={`${td} pl-5 ${stickyName}`}>{label}</td>
                   <td className={`${td} text-right`}>{x === null ? <span className="text-slate-400">–</span> : fmtTHB(x)}</td>
                   <td className={`${td} text-right`}>{y === null ? <span className="text-slate-400">–</span> : fmtTHB(y)}</td>
                   <td className={`${td} pr-5 text-right`}>{x === null || y === null ? "" : <Change a={x} b={y} money />}</td>
@@ -298,20 +300,20 @@ function CompareTeam({ a, b }: { a: CycleData; b: CycleData }) {
     <Card title="4. Team against KPI, compared" sub="Points / KPI by intake" className="flex-[2_1_640px]">
       <div className="-mx-5 relative overflow-x-auto">
         <table className="w-full min-w-[520px] border-collapse text-sm">
-          <thead><tr className="text-left">
-            <th className={`${th} pl-5`}>Staff</th><th className={`${th} text-right`}>{short(a)}</th><th className={`${th} text-right`}>{short(b)}</th><th className={`${th} pr-5 text-right`}>Change in points</th>
+          <thead><tr className="bg-white text-left">
+            <th className={`${th} pl-5 ${stickyName}`}>Staff</th><th className={`${th} text-right`}>{short(a)}</th><th className={`${th} text-right`}>{short(b)}</th><th className={`${th} pr-5 text-right`}>Change in points</th>
           </tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id}>
-                <td className={`${td} pl-5`}>{r.name}</td>
+              <tr key={r.id} className="bg-white">
+                <td className={`${td} pl-5 ${stickyName}`}>{r.name}</td>
                 <td className={`${td} text-right`}>{cell(r.x)}</td>
                 <td className={`${td} text-right`}>{cell(r.y)}</td>
                 <td className={`${td} pr-5 text-right`}><Change a={r.x?.points ?? 0} b={r.y?.points ?? 0} /></td>
               </tr>
             ))}
-            <tr className="font-semibold">
-              <td className="px-3 py-2 pl-5">Team</td><td className="px-3 py-2 text-right">{fmtPoints(a.teamPoints)}</td><td className="px-3 py-2 text-right">{fmtPoints(b.teamPoints)}</td>
+            <tr className="bg-white font-semibold">
+              <td className={`px-3 py-2 pl-5 ${stickyName}`}>Team</td><td className="px-3 py-2 text-right">{fmtPoints(a.teamPoints)}</td><td className="px-3 py-2 text-right">{fmtPoints(b.teamPoints)}</td>
               <td className="px-3 py-2 pr-5 text-right"><Change a={a.teamPoints} b={b.teamPoints} /></td>
             </tr>
           </tbody>

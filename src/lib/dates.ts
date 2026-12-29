@@ -30,6 +30,9 @@ export function addMonths(iso: string, months: number) {
   return toISO(d);
 }
 
+// The choices for "when": the same everywhere (components/when-pick.tsx).
+export const nextDays = (today: string) => [{ label: "Tomorrow", date: addDays(today, 1) }, { label: "In 3 days", date: addDays(today, 3) }, { label: "Next week", date: addDays(today, 7) }];
+
 export const monthStart = (iso: string) => `${iso.slice(0, 7)}-01`;
 
 export function daysBetween(fromIso: string, toIso: string) {

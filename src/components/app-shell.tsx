@@ -7,6 +7,7 @@ import { getMe, isViewer, seesAll } from "@/lib/auth";
 import { todayBangkok } from "@/lib/dates";
 import { loadNeeds } from "@/lib/needs";
 import { IS_TEST } from "@/lib/supabase/config";
+import { Pill } from "./pill";
 import { Icon, type IconName } from "./icons";
 import { NewMenu } from "./new-menu";
 import { Opened } from "./opened";
@@ -80,7 +81,7 @@ export async function AppShell({ active, children }: { name?: string; active: st
             })}
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm text-slate-600">
-            {viewer && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800" title="You can see everything but cannot change anything">View only</span>}
+            {viewer && <span title="You can see everything but cannot change anything"><Pill tone="blue">View only</Pill></span>}
             {!viewer && <NewMenu workLog={workLog} />}
             <Link href="/account" className="flex min-h-10 items-center gap-1.5 hover:text-navy" title="My account · change password"><Icon name="person" size={20} />{me.codename}</Link>
             <form action="/auth/signout" method="post" className="hidden md:block">
@@ -143,8 +144,8 @@ export function Card({ title, sub, right, children, className = "" }:
 }
 
 export function Tile({ label, value, sub, tone = "ink" }:
-  { label: string; value: string; sub?: string; tone?: "ink" | "navy" | "red" }) {
-  const color = tone === "red" ? "text-brand-red" : tone === "navy" ? "text-navy" : "text-slate-900";
+  { label: string; value: string; sub?: string; tone?: "ink" | "navy" | "red" | "yellow" }) {
+  const color = tone === "red" ? "text-brand-red" : tone === "navy" ? "text-navy" : tone === "yellow" ? "text-amber-800" : "text-slate-900";
   return (
     <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-1 rounded-xl border border-slate-200 bg-white px-[18px] py-4">
       <span className="text-[13px] text-slate-500">{label}</span>

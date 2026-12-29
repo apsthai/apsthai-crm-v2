@@ -5,6 +5,8 @@ import { AppShell, Card } from "@/components/app-shell";
 import { getMe, isViewer } from "@/lib/auth";
 import { todayBangkok } from "@/lib/dates";
 import { Flash } from "@/components/flash";
+import { Empty } from "@/components/messages";
+import { Pill } from "@/components/pill";
 import { aboutCase, dueText, isOpen, type SentWork, WORK, workHref, workState } from "./shared";
 
 const VIEWS = [["you", "You sent"], ["to", "Sent to you"], ["all", "Everyone"]] as const;
@@ -23,7 +25,7 @@ export default async function SentPage({ searchParams }: { searchParams: Promise
   const who = new Map((staff.data ?? []).map((x) => [x.id as string, x.codename as string]));
   const rows = (res.data ?? []) as unknown as SentWork[];
   const open = rows.filter(isOpen).sort((a, b) => a.due_date.localeCompare(b.due_date));
-  const list = (items: SentWork[], empty: string) => items.length === 0 ? <p className="py-2 text-sm text-slate-400">{empty}</p> : (
+  const list = (items: SentWork[], empty: string) => items.length === 0 ? <Empty>{empty}</Empty> : (
     <div className="flex flex-col">
       {items.map((w) => {
         const [state, look] = workState(w);
@@ -32,7 +34,7 @@ export default async function SentPage({ searchParams }: { searchParams: Promise
           <Link key={w.id} href={workHref(w.id, v)} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-slate-100 py-3 text-sm last:border-0 hover:bg-slate-50">
             <span className="min-w-0 flex-[1_1_260px]"><span className="font-medium text-slate-900">{w.title}</span>
               <span className="block text-[13px] text-slate-500">{who.get(w.from_id)} to {who.get(w.to_id)} · {aboutCase(w)}</span></span>
-            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${look}`}>{state}</span>
+            <Pill tone={look}>{state}</Pill>
             {isOpen(w) && <span className={`w-24 text-right text-[13px] ${late ? "font-semibold text-brand-red" : "text-slate-500"}`}>{dueText(w.due_date, today)}</span>}
           </Link>
         );

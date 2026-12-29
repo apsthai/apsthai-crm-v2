@@ -6,6 +6,7 @@ import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
 import { COUNTRIES, n2 } from "@/lib/fin";
 import { DeleteButton } from "@/components/delete-button";
+import { rowForm, stickyEdit, stickyName } from "@/components/table";
 import { addSchoolService, deleteSchool, deleteSchoolService, saveSchool } from "./actions";
 
 type Term = { id: string; seq: number; type: string; payer_type: string; rate_pct: number | null; amount: number | null; currency: string | null; repeat: string; trigger_stage_id: string | null; bill_month: number | null };
@@ -62,32 +63,32 @@ export function SchoolsTable({ schools, categories, stages, open }:
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[820px] border-collapse text-sm">
           <thead>
-            <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
+            <tr className="bg-white text-left text-xs tracking-wide text-slate-500 uppercase">
               {["School", "Country", "Service · what we get · counted at", "Currency", ""].map((h, i) => (
-                <th key={i} className="border-b border-slate-200 px-4 py-2.5 font-semibold">{h}</th>
+                <th key={i} className={`border-b border-slate-200 px-4 py-2.5 font-semibold ${i === 0 ? stickyName : i === 4 ? stickyEdit : ""}`}>{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {shown.length === 0 && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500">No school found.</td></tr>}
+            {shown.length === 0 && <tr><td colSpan={5} className="px-4 py-3 text-slate-500">No school found.</td></tr>}
             {shown.map((s) => {
               const isOpen = editing === s.id;
               const products = s.products.filter((p) => p.category);
               return [
-                <tr key={s.id} className={isOpen ? "bg-slate-50" : byStaff(s) ? "bg-amber-50/60" : ""}>
-                  <td className="border-b border-slate-100 px-4 py-2.5">
+                <tr key={s.id} className={isOpen ? "bg-slate-50" : byStaff(s) ? "bg-amber-50" : "bg-white"}>
+                  <td className={`border-b border-slate-100 px-4 py-2.5 ${stickyName}`}>
                     <span className="font-medium text-slate-900">{s.name}</span>
                     {byStaff(s) && <div className="text-xs font-medium text-amber-800">Added by staff: check the rate</div>}
                   </td>
                   <td className="border-b border-slate-100 px-4 py-2.5">{s.country}</td>
                   <td className="border-b border-slate-100 px-4 py-2.5">
-                    {products.length === 0 ? <span className="text-slate-400">No service</span> : products.map((p) => (
+                    {products.length === 0 ? <span className="text-slate-500">No service</span> : products.map((p) => (
                       <div key={p.id}>{p.category!.name_en} · <b className="font-medium">{termText(p.terms, s.default_currency)}</b>
                         <span className="text-slate-500"> · {stageName(p.terms[0]?.trigger_stage_id ?? null)}</span></div>
                     ))}
                   </td>
                   <td className="border-b border-slate-100 px-4 py-2.5">{s.default_currency ?? "-"}</td>
-                  <td className="border-b border-slate-100 px-4 py-2.5 text-right">
+                  <td className={`border-b border-slate-100 px-4 py-2.5 text-right ${stickyEdit}`}>
                     <button type="button" onClick={() => setEditing(isOpen ? null : s.id)} aria-expanded={isOpen}
                       className={btnSmall}>{isOpen ? "Close" : "Edit"}</button>
                   </td>
@@ -95,7 +96,7 @@ export function SchoolsTable({ schools, categories, stages, open }:
                 isOpen && (
                   <tr key={`${s.id}-edit`} className="bg-slate-50">
                     <td colSpan={5} className="border-b border-slate-200 px-4 pt-1 pb-4">
-                      <EditSchool key={JSON.stringify([s.name, s.country, s.type, s.default_currency, products.map((p) => [p.id, ...p.terms])])} school={s} products={products} categories={categories} stages={stages} onClose={() => setEditing(null)} />
+                      <div className={rowForm}><EditSchool key={JSON.stringify([s.name, s.country, s.type, s.default_currency, products.map((p) => [p.id, ...p.terms])])} school={s} products={products} categories={categories} stages={stages} onClose={() => setEditing(null)} /></div>
                     </td>
                   </tr>
                 ),
@@ -132,9 +133,9 @@ function EditSchool({ school, products, categories, stages, onClose }:
           <div className="relative overflow-x-auto">
             <table className="w-full min-w-[820px] border-collapse text-sm">
               <thead>
-                <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
+                <tr className="bg-white text-left text-xs tracking-wide text-slate-500 uppercase">
                   {["Service", "What it is", "Who pays", "How", "Instalments", "Counted at stage", "Repeats", ""].map((h, i) => (
-                    <th key={i} className="border-b border-slate-200 px-2 py-2 font-semibold">{h}</th>
+                    <th key={i} className={`border-b border-slate-200 px-2 py-2 font-semibold ${i === 0 ? stickyName : ""}`}>{h}</th>
                   ))}
                 </tr>
               </thead>
@@ -193,8 +194,8 @@ function ProductRows({ p, stages }: { p: Product; stages: Stage[] }) {
   const n = vals.length;
   return (
     <>
-      <tr>
-        <td className="px-2 pt-2 font-medium">{p.category!.name_en}</td>
+      <tr className="bg-white">
+        <td className={`px-2 pt-2 font-medium ${stickyName}`}>{p.category!.name_en}</td>
         <td className="px-2 pt-2">
           <select name={`type_${p.id}`} defaultValue={t?.type ?? "commission"} className={sel}><option value="commission">Commission</option><option value="service_fee">Service fee</option></select>
         </td>

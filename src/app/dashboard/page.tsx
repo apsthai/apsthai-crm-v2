@@ -7,6 +7,8 @@ import { addDays, cycleOf, fmtDate, fmtLongDate, fmtMonth, hourBangkok, todayBan
 import { fmtPoints } from "@/lib/money";
 import { loadNeeds, type Need } from "@/lib/needs";
 import { loadWorkload, personLoad, type Workload } from "@/lib/workload";
+import { Empty } from "@/components/messages";
+import { Pill } from "@/components/pill";
 import { aboutCase, dueText, isOpen, type SentWork, WORK } from "../sent/shared";
 import { Submit } from "@/components/submit";
 import { readNotice } from "../team/actions";
@@ -59,10 +61,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const missing = news.filter((n) => !works.has(n.work_id)).map((n) => n.work_id); // finished work that was sent to me
   if (missing.length) for (const w of ((await sb.from("sent_work").select(WORK).in("id", missing)).data ?? []) as unknown as SentWork[]) works.set(w.id, w);
 
-  const days = [{ label: "Tomorrow", date: addDays(today, 1) }, { label: "In 3 days", date: addDays(today, 3) }, { label: "Next week", date: addDays(today, 7) }];
   const mineLoad = personLoad(load, me.id, today);
   const block = (title: string, items: Todo[], tone: "late" | "plain", empty?: string) => (items.length > 0 || empty) && (
-    <Card title={title} right={items.length ? <Count n={items.length} late={tone === "late"} /> : undefined}><TodoList items={items} days={days} empty={empty} /></Card>
+    <Card title={title} right={items.length ? <Count n={items.length} late={tone === "late"} /> : undefined}><TodoList items={items} today={today} empty={empty} /></Card>
   );
 
   const work = (
@@ -87,7 +88,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
       {coming.length > 0 && (
         <details className="rounded-xl border border-slate-200 bg-white px-5 py-3.5">
           <summary className="cursor-pointer text-sm font-medium text-navy">Coming up in the next {COMING} days ({coming.length})</summary>
-          <div className="mt-2"><TodoList items={coming} days={days} /></div>
+          <div className="mt-2"><TodoList items={coming} today={today} /></div>
         </details>
       )}
     </>
@@ -157,18 +158,18 @@ const timeOf = (ts: string, today: string) => {
   return day === today ? p({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : fmtDate(day);
 };
 
-const Count = ({ n, late = false }: { n: number; late?: boolean }) => <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${late ? "bg-red-50 text-brand-red" : "bg-navy-50 text-navy"}`}>{n}</span>;
-const PILL = { late: "bg-red-50 text-brand-red", wait: "bg-amber-50 text-amber-800", plain: "bg-navy-50 text-navy" };
+const Count = ({ n, late = false }: { n: number; late?: boolean }) => <Pill tone={late ? "red" : "blue"}>{n}</Pill>;
+const TONES = { late: "red", wait: "yellow", plain: "blue" } as const;
 
 function Needs({ needs, viewer }: { needs: Need[]; viewer: boolean }) {
   return (
     <Card title={viewer ? "Waiting for Admin" : "Needs you"} sub="Most urgent first. A line goes away when it is done." right={needs.length ? <Count n={needs.length} /> : undefined}>
-      {needs.length === 0 && <p className="py-2 text-sm text-slate-400">Nothing is waiting.</p>}
+      {needs.length === 0 && <Empty>Nothing is waiting.</Empty>}
       <ul className="flex flex-col">
         {needs.map((n) => (
           <li key={n.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-100 py-3 text-sm last:border-0">
             <div className="min-w-0 flex-[1_1_280px]"><div className="font-medium text-slate-900">{n.what}</div><div className="text-[13px] text-slate-500">{n.about}</div></div>
-            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${PILL[n.tone]}`}>{n.pill}</span>
+            <Pill tone={TONES[n.tone]}>{n.pill}</Pill>
             <Link href={n.href} className={`${btnSmall} ml-auto md:w-32`}>{n.button}</Link>
           </li>
         ))}
@@ -183,7 +184,20 @@ function Team({ load, today }: { load: Workload; today: string }) {
   const ph = <span className="sr-only">List</span>;
   return (
     <Card title="Team work" sub="One line for each person. Red is only for work past its date.">
-      <div className="relative overflow-x-auto">
+      {/* On a phone: one line for each person. */}
+      <div className="flex flex-col md:hidden">
+        {load.staff.map((s) => {
+          const p = personLoad(load, s.id, today);
+          return (
+            <Link key={s.id} href={`/reminders?staff=${s.id}`} className="flex items-center justify-between gap-3 border-b border-slate-100 py-3 text-sm last:border-0">
+              <span className="min-w-0"><span className="block font-medium text-navy">{s.codename}</span>
+                <span className="block text-[13px] text-slate-500">{p.noNext} no next step · {p.quiet} no update for 14 days</span></span>
+              {p.late > 0 && <Pill tone="red">{p.late} late</Pill>}
+            </Link>
+          );
+        })}
+      </div>
+      <div className="relative hidden overflow-x-auto md:block">
         <table className="w-full border-collapse text-sm">
           <thead><tr className="text-left"><th className={th}>Staff</th><th className={th}>Late</th><th className={th}>No next step</th><th className={th}>No update for 14 days</th><th className={th}>{ph}</th></tr></thead>
           <tbody>
@@ -225,7 +239,7 @@ function Numbers({ mine, company, cycle }: { mine: Mine; company: Awaited<Return
         </Card>
       )}
       <Card title="My points" sub={`${cycle}, counted when the student enrols`}>
-        {mine.pointsByService.length === 0 ? <p className="py-2 text-sm text-slate-400">No points yet in this cycle.</p> : mine.pointsByService.map((p) => <Row key={p.name} label={p.name} value={fmtPoints(p.pts)} />)}
+        {mine.pointsByService.length === 0 ? <Empty>No points yet in this cycle.</Empty> : mine.pointsByService.map((p) => <Row key={p.name} label={p.name} value={fmtPoints(p.pts)} />)}
         {mine.kpi ? (
           <div className="flex flex-col gap-1.5 pt-3">
             <div className="flex justify-between text-sm font-semibold"><span className="text-navy">Me: {fmtPoints(mine.points)} of KPI {fmtPoints(mine.kpi)}</span><span className="text-brand-red">{fmtPoints(Math.max(0, mine.kpi - mine.points))} to go</span></div>
@@ -235,7 +249,7 @@ function Numbers({ mine, company, cycle }: { mine: Mine; company: Awaited<Return
         ) : null}
       </Card>
       <Card title="My cases by stage" sub={`${mine.activeCases} active ${mine.activeCases === 1 ? "case" : "cases"}`}>
-        {mine.stages.length === 0 ? <p className="py-2 text-sm text-slate-400">No active cases.</p> : (
+        {mine.stages.length === 0 ? <Empty>No active cases.</Empty> : (
           <div className="flex flex-col gap-2.5">
             {mine.stages.map((s) => (
               <div key={s.name} className="flex items-center gap-2.5 text-sm">

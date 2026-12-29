@@ -74,8 +74,8 @@ export function StageChip({ caseId, applicationId, stageId, name, state, note, c
           <div className="flex flex-col gap-1 text-[13px] font-medium text-slate-600">Date
             <DatePick name="date" defaultValue={current?.date ?? today} />
           </div>
-          <label className="flex flex-col gap-1 text-[13px] font-medium text-slate-600">Note
-            <input name="remark" placeholder="Optional" defaultValue={current?.remark ?? ""} className={inputCls} />
+          <label className="flex flex-col gap-1 text-[13px] font-medium text-slate-600">Note (optional)
+            <input name="remark" defaultValue={current?.remark ?? ""} className={inputCls} />
           </label>
           <div className={formEnd}>
             <button type="button" onClick={() => setOpen(false)} className={btn}>Cancel</button>
