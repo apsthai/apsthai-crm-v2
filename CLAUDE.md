@@ -67,7 +67,7 @@ The database in Supabase was kept and is the source of truth.
 - Written only through `save_activity`, `close_activity`, `reopen_activity`, `delete_activity`, `save_supplier_bill`, `delete_supplier_bill`.
 - Money in comes only from receipts (`payments.activity_id`). A receipt for an activity can also pay an invoice (US Application): the invoice
   closes, and `generate_payouts` gives the case's staff no commission on it. Costs are typed as paid; with the VAT tick they count without VAT.
-  Supplier bill lines count in full, tax included, and are never copied into `activity_costs`.
+  Supplier bills are in any foreign currency (`supplier_bills.currency`, never THB). Their lines count in full, tax included, and are never copied into `activity_costs`.
 - Closing puts the shares into the payout rounds of that month (team) and quarter (supervisor). A closed activity, its receipts and its
   bills are locked. It can be reopened until a round it is in is checked.
 - Staff outside an activity see its name, dates and people, never its money (`sees_activity`, `activity_list`).
