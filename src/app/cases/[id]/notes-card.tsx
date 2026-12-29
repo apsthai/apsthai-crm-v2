@@ -5,21 +5,12 @@ import { DatePick } from "@/components/date-pick";
 import { DeleteButton } from "@/components/delete-button";
 import { fmtDate } from "@/lib/dates";
 import { addNote, deleteNote, updateNote } from "./actions";
+import { WITH, WithSelect } from "./with-select";
 
 export type Note = { id: string; body: string; talked_on: string; talked_with: string | null; created_at: string; created_by: string | null };
 
-const WITH: [string, string][] = [["student", "Student"], ["mother", "Mother"], ["father", "Father"], ["guardian", "Guardian"], ["school", "School"], ["other", "Other"]];
 const withWord = (w: string | null) => WITH.find((x) => x[0] === w)?.[1];
 const HINT = "No ID card numbers or health details.";
-
-function WithSelect({ value }: { value?: string | null }) {
-  return (
-    <select name="talked_with" aria-label="Talked with" defaultValue={value ?? ""} className={`${inputCls} !w-auto`}>
-      <option value="">Talked with (optional)</option>
-      {WITH.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-    </select>
-  );
-}
 
 function NoteRow({ n, caseId, meId, isAdmin, who }: { n: Note; caseId: string; meId: string; isAdmin: boolean; who: Map<string, string> }) {
   const mine = n.created_by === meId;

@@ -10,7 +10,7 @@ import { addDays, daysBetween, fmtDate, todayBangkok } from "@/lib/dates";
 import { loadWorkload, personLoad } from "@/lib/workload";
 import { deleteNotice, saveNotice } from "./actions";
 
-const WORK_DAYS = 5;
+const DAYS = 7; // the same for everybody: some people work Saturday and Sunday and are off on two other days (owner, 29 Dec 2026)
 const bkk = (ts: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", ...o }).format(new Date(ts));
 const dayOf = (ts: string) => bkk(ts, { year: "numeric", month: "2-digit", day: "2-digit" });
 const weekday = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
@@ -34,10 +34,10 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const days = (daysRes.data ?? []) as { staff_id: string; day: string; last_at: string }[];
   const notices = (noticeRes.data ?? []) as { id: string; body: string; created_at: string; reads: { staff_id: string }[] }[];
 
-  // The last 5 working days, today included. Before the counting started there is nothing to count.
+  // The last 7 days, today included. Before the counting started there is nothing to count.
   const since = days.reduce((a, d) => (d.day < a ? d.day : a), today);
-  const workDays: string[] = [];
-  for (let d = today; workDays.length < WORK_DAYS && d >= since; d = addDays(d, -1)) if (![0, 6].includes(weekday(d))) workDays.push(d);
+  const lastDays: string[] = [];
+  for (let d = today; lastDays.length < DAYS && d >= since; d = addDays(d, -1)) lastDays.push(d);
 
   // People a notice was meant for: who already had a place in the team when it was sent.
   const meant = (n: { created_at: string }) => team.filter((s) => s.created_at <= n.created_at);
@@ -51,7 +51,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
     const ago = last ? daysBetween(last.day, today) : null;
     return { ...s, ...personLoad(load, s.id, today), ago,
       last: !last ? "Not yet" : ago === 0 ? `Today, ${bkk(last.last_at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}` : ago === 1 ? "Yesterday" : `${ago} days ago`,
-      used: workDays.filter((d) => mine.some((m) => m.day === d)).length,
+      used: lastDays.filter((d) => mine.some((m) => m.day === d)).length,
       notice: !latest || !meant(latest).includes(s) ? "-" : hasRead(latest, s.id) ? "Read" : "Not yet" };
   });
   const late = rows.reduce((a, r) => a + r.late, 0);
@@ -87,13 +87,13 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       <Card>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse text-sm">
-            <thead><tr><th className={th}>Name</th><th className={th}>Last opened</th><th className={th}>Days used, last {WORK_DAYS} working days</th><th className={th}>Open work</th><th className={th}>Late</th><th className={th}>Latest notice</th></tr></thead>
+            <thead><tr><th className={th}>Name</th><th className={th}>Last opened</th><th className={th}>Days used, last {DAYS} days</th><th className={th}>Open work</th><th className={th}>Late</th><th className={th}>Latest notice</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id}>
                   <td className={td}><Link href={`/reminders?staff=${r.id}`} className="font-semibold text-navy hover:underline">{r.codename}</Link><div className="text-[13px] text-slate-500">{r.employment === "part_time" ? "Part-time" : "Full-time"}</div></td>
                   <td className={td}><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${r.ago === 0 ? "bg-emerald-50 text-emerald-700" : r.ago !== null && r.ago <= 3 ? "bg-navy-50 text-navy" : "bg-amber-50 text-amber-800"}`}>{r.last}</span></td>
-                  <td className={td}>{r.used} of {workDays.length}</td>
+                  <td className={td}>{r.used} of {lastDays.length}</td>
                   <td className={td}>{r.open}</td>
                   <td className={`${td} ${r.late ? "font-semibold text-brand-red" : ""}`}>{r.late}</td>
                   <td className={td}>{r.notice}</td>
@@ -102,7 +102,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-[13px] text-slate-500">Shows days opened and work left, not hours or clicks. {days.length ? `Counted since ${fmtDate(since)}. ` : ""}Public holidays count as working days.</p>
+        <p className="mt-3 text-[13px] text-slate-500">Shows days opened and work left, not hours or clicks. {days.length ? `Counted since ${fmtDate(since)}. ` : ""}Someone who works 5 days a week reaches 5 of 7.</p>
       </Card>
 
       <section id="notices">
