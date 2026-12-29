@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
+import { btn, btnMain, btnRedSmall, btnSmall } from "@/components/buttons";
 import { DatePick } from "@/components/date-pick";
 import { DeleteButton } from "@/components/delete-button";
 import { Field, inputCls } from "@/components/fields";
@@ -26,7 +27,7 @@ const toNum = (t: string) => { const n = Number(t.replace(/,/g, "").trim() || 0)
 const cents = (t: string | number) => Math.round((typeof t === "number" ? t : toNum(t)) * 100) || 0;
 const counts = (paid: number, vat: boolean) => (vat ? Math.round(paid / 1.07) : paid);
 const b = (c: number) => baht(c / 100);
-const ghost = "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy disabled:opacity-50";
+const ghost = btnSmall;
 const card = "min-w-0 rounded-xl border border-slate-200 bg-white p-5";
 const h2 = "text-base font-semibold text-slate-900";
 const note = "text-[13px] text-slate-500";
@@ -122,7 +123,7 @@ export function ActivityForm({ activity: a, head, types, staff, today, canEdit, 
     <div className="flex flex-wrap items-center justify-between gap-3">
       {msg || error ? <span role="alert" className="text-[13px] text-brand-red">{msg || error}</span> : <span className={note}>{!a ? "Money in and costs can be added later." : touched ? "Changes are not saved yet." : ""}</span>}
       <span className="flex gap-2">
-        {(!a || touched) && <Link href={a ? `/activities/${a.id}` : "/activities"} onClick={a ? (e) => { e.preventDefault(); window.location.reload(); } : undefined} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-600">Cancel</Link>}
+        {(!a || touched) && <Link href={a ? `/activities/${a.id}` : "/activities"} onClick={a ? (e) => { e.preventDefault(); window.location.reload(); } : undefined} className={btn}>Cancel</Link>}
         <Submit busy={busy}>{a ? "Save changes" : "Save activity"}</Submit>
       </span>
     </div>
@@ -135,13 +136,13 @@ export function ActivityForm({ activity: a, head, types, staff, today, canEdit, 
           {head}
           {canEdit && (closed ? (
             closed.locked ? <span className={note}>The round is checked, so it cannot be reopened. Correct it in the next round.</span>
-              : <form action={reopenActivity}><input type="hidden" name="id" value={a.id} /><Submit variant="ghost">Reopen</Submit></form>
+              : <form action={reopenActivity}><input type="hidden" name="id" value={a.id} /><Submit variant="ghost">Reopen activity</Submit></form>
           ) : (
             <form action={closeActivity} className="flex max-w-md flex-col gap-1.5 sm:items-end">
               <input type="hidden" name="id" value={a.id} />
               <span className="flex flex-wrap items-end gap-2">
                 <Field label="Close in"><select name="month" value={month} onChange={(e) => setMonth(e.target.value)} className={inputCls}>{months.map((m) => <option key={m} value={m}>{fmtMonth(m)}</option>)}</select></Field>
-                {stops.length ? <button type="button" disabled className="rounded-lg bg-navy px-4 py-2 text-sm font-medium text-white opacity-50">Close activity</button> : <Submit>Close activity</Submit>}
+                {stops.length ? <button type="button" disabled className={btnMain}>Close activity</button> : <Submit>Close activity</Submit>}
               </span>
               {stops.length > 0 && <span className={`${note} sm:text-right`}>Before closing: {stops.join(" ")}</span>}
             </form>
@@ -196,7 +197,7 @@ export function ActivityForm({ activity: a, head, types, staff, today, canEdit, 
                   <h2 className={h2}>Costs</h2>
                   {canEdit && <p className={note}>Type the full amount paid. Tick VAT when there is a tax invoice to claim: the cost then counts without VAT. No tick for foreign bills or bills without VAT.</p>}
                 </div>
-                {!locked && <button type="button" data-edit onClick={() => { edit(setCosts)([...costs, { key: nextKey, id: null, label: "", paid: "", vat: true }]); setNextKey(nextKey + 1); }} className={ghost}>+ Add a cost</button>}
+                {!locked && <button type="button" data-edit onClick={() => { edit(setCosts)([...costs, { key: nextKey, id: null, label: "", paid: "", vat: true }]); setNextKey(nextKey + 1); }} className={ghost}>+ Add cost</button>}
               </div>
               <div className="flex flex-col">
                 <div className="hidden grid-cols-[minmax(0,1fr)_3.5rem_8.5rem_7rem_4.5rem] gap-3 border-b border-slate-200 pb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase sm:grid"><span>Item</span><span>VAT 7%</span><span className="text-right">Paid</span><span className="text-right">Counts as</span><span /></div>
@@ -206,11 +207,11 @@ export function ActivityForm({ activity: a, head, types, staff, today, canEdit, 
                     <label className="flex items-center gap-2 text-sm"><input type="checkbox" aria-label={`Cost ${i + 1}: has VAT to claim`} checked={c.vat} onChange={(e) => setCost(c.key, { vat: e.target.checked })} disabled={locked} className="size-4 accent-navy" /><span className="sm:hidden">VAT 7%</span></label>
                     <input aria-label={`Cost ${i + 1}: paid`} value={c.paid} onChange={(e) => setCost(c.key, { paid: e.target.value })} disabled={locked} inputMode="decimal" placeholder="0.00" className={`${inputCls} text-right ${off}`} />
                     <span className="text-sm sm:text-right"><span className="text-slate-500 sm:hidden">Counts as </span>{b(counts(cents(c.paid), c.vat))}</span>
-                    <span className="text-right">{!locked && asking !== c.key && <button type="button" aria-label={`Delete cost ${i + 1}`} onClick={() => (c.label.trim() || c.paid.trim() ? setAsking(c.key) : dropCost(c.key))} className={ghost}>Delete</button>}</span>
+                    <span className="text-right">{!locked && asking !== c.key && <button type="button" aria-label={`Delete cost ${i + 1}`} onClick={() => (c.label.trim() || c.paid.trim() ? setAsking(c.key) : dropCost(c.key))} className={btnRedSmall}>Delete</button>}</span>
                     {asking === c.key && (
                       <span className="col-span-full flex flex-wrap items-center gap-2 text-[13px] text-slate-600">Delete this?
-                        <button type="button" onClick={() => dropCost(c.key)} className="rounded-lg border border-red-300 bg-white px-3 py-1.5 font-medium text-brand-red">Yes, delete</button>
-                        <button type="button" onClick={() => setAsking(null)} className={ghost}>Keep</button></span>
+                        <button type="button" onClick={() => dropCost(c.key)} className={btnRedSmall}>Yes, delete</button>
+                        <button type="button" onClick={() => setAsking(null)} className={ghost}>No</button></span>
                     )}
                   </div>
                 ))}
@@ -255,7 +256,7 @@ export function ActivityForm({ activity: a, head, types, staff, today, canEdit, 
                   </div>
                 )}
               </>}
-              <p className={`${note} mt-3`}>Taken from what is left after the team. Paid every quarter.</p>
+              <p className={`${note} mt-3`}>Taken from what is left after the team. Paid every 3 months.</p>
             </section>
           </aside>
         </div>

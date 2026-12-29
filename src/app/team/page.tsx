@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { btn, btnMain, btnSmall } from "@/components/buttons";
 import { AppShell, Card, Tile, TodayTabs } from "@/components/app-shell";
 import { DeleteButton } from "@/components/delete-button";
 import { Field, inputCls } from "@/components/fields";
@@ -71,7 +72,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
           <p className="mt-1 text-sm text-slate-500">Only Admin sees this page.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <Link href="/team?notice=new#notices" className="rounded-lg bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy-dark">+ New notice</Link>
+          <Link href="/team?notice=new#notices" className={btnMain}>+ Add notice</Link>
           <TodayTabs active="/team" />
         </div>
       </div>
@@ -85,7 +86,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       </div>
 
       <Card>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead><tr><th className={th}>Name</th><th className={th}>Last opened</th><th className={th}>Days used, last {DAYS} days</th><th className={th}>Open work</th><th className={th}>Late</th><th className={th}>Latest notice</th></tr></thead>
             <tbody>
@@ -111,8 +112,8 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
             <form key={editing?.id ?? "new"} action={saveNotice} className="mb-4 flex flex-wrap items-end gap-2 rounded-lg bg-slate-50 p-3">
               {editing && <input type="hidden" name="id" value={editing.id} />}
               <Field label={editing ? "Edit notice" : "New notice"} className="flex-[1_1_320px]"><textarea name="body" required rows={2} maxLength={500} defaultValue={editing?.body} placeholder="What the team needs to know" className={inputCls} /></Field>
-              <Link href="/team#notices" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-navy hover:border-navy">Cancel</Link>
-              <Submit>{editing ? "Save changes" : "Send"}</Submit>
+              <Link href="/team#notices" className={btn}>Cancel</Link>
+              <Submit>{editing ? "Save changes" : "Send notice"}</Submit>
             </form>
           )}
           {notices.length === 0 ? <p className="py-2 text-sm text-slate-400">No notices yet.</p> : (
@@ -123,7 +124,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                   <span className="text-[13px] text-slate-500">{fmtDate(dayOf(n.created_at))}</span>
                   <span className="text-[13px] text-slate-500">Read by {meant(n).filter((s) => hasRead(n, s.id)).length} of {meant(n).length}</span>
                   <span className="flex flex-wrap items-center gap-2">
-                    <Link href={`/team?notice=${n.id}#notices`} aria-label={`Edit: ${n.body}`} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-navy hover:border-navy">Edit</Link>
+                    <Link href={`/team?notice=${n.id}#notices`} aria-label={`Edit: ${n.body}`} className={btnSmall}>Edit</Link>
                     <DeleteButton action={deleteNotice} fields={{ id: n.id }} question="Delete this notice?" small />
                   </span>
                 </div>

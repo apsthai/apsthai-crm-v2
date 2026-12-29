@@ -20,10 +20,10 @@ type Res = { data: unknown[] | null; error: { message: string } | null };
 const changed = (r: Res) => r.error ?? (r.data && r.data.length ? null : "You are not allowed to change this");
 
 // Every action ends here: back to the case with a message.
-function back(caseId: string, error?: { message: string } | null | string) {
+function back(caseId: string, error?: { message: string } | null | string, ok = "1") {
   revalidatePath(`/cases/${caseId}`);
   const msg = typeof error === "string" ? error : error?.message;
-  redirect(`/cases/${caseId}?${msg ? `err=${encodeURIComponent(msg)}` : "ok=1"}`);
+  redirect(`/cases/${caseId}?${msg ? `err=${encodeURIComponent(msg)}` : `ok=${ok}`}`);
 }
 
 export async function updateStage(fd: FormData) {
@@ -87,7 +87,7 @@ export async function deleteApplication(fd: FormData) {
   if (app.data.result !== "in_progress" || st.count || fb.count || rv.count)
     return back(caseId, "This school already has stages, feedback, an amount or a result, so it cannot be removed. Set it to Withdrawn instead.");
   const r = await supabase.from("applications").delete().eq("id", appId).select("id");
-  back(caseId, changed(r));
+  back(caseId, changed(r), "removed");
 }
 
 export async function addFeedback(fd: FormData) {
@@ -115,7 +115,7 @@ export async function toggleTask(fd: FormData) {
   const caseId = s(fd, "case_id")!;
   const done = s(fd, "done") === "1";
   const r = await supabase.from("tasks").update({ done_at: done ? new Date().toISOString() : null }).eq("id", s(fd, "task_id")!).select("id");
-  back(caseId, changed(r));
+  back(caseId, changed(r), done ? "done" : "reopened");
 }
 
 export async function updateCase(fd: FormData) {
@@ -148,7 +148,7 @@ export async function endStaff(fd: FormData) {
   const { supabase } = await getMe();
   const caseId = s(fd, "case_id")!;
   const r = await supabase.from("case_staff").update({ end_date: todayBangkok() }).eq("id", s(fd, "link_id")!).select("id");
-  back(caseId, changed(r));
+  back(caseId, changed(r), "removed");
 }
 
 export async function closeLost(fd: FormData) {
@@ -165,7 +165,7 @@ export async function reopenCase(fd: FormData) {
   const { supabase } = await getMe();
   const caseId = s(fd, "case_id")!;
   const r = await supabase.from("cases").update({ overall_status: "in_progress", overall_remark: null }).eq("id", caseId).select("id");
-  back(caseId, changed(r));
+  back(caseId, changed(r), "reopened");
 }
 
 export async function updateApplication(fd: FormData) {
@@ -213,7 +213,7 @@ export async function deleteCase(fd: FormData) {
   const { error } = await supabase.rpc("delete_case", { p_case_id: caseId });
   if (error) return back(caseId, error);
   revalidatePath("/", "layout");
-  redirect("/cases?deleted=1");
+  redirect("/cases?ok=deleted");
 }
 
 export async function updateTask(fd: FormData) {
@@ -230,7 +230,7 @@ export async function deleteTask(fd: FormData) {
   const { supabase } = await getMe();
   const caseId = s(fd, "case_id")!;
   const r = await supabase.from("tasks").delete().eq("id", s(fd, "task_id")!).select("id");
-  back(caseId, changed(r));
+  back(caseId, changed(r), "deleted");
 }
 
 // Case notes: what was talked about. RLS: the case's staff and admin add; the writer edits; the writer or admin deletes.
@@ -262,7 +262,7 @@ export async function deleteNote(fd: FormData) {
   const { supabase } = await getMe();
   const caseId = s(fd, "case_id")!;
   const r = await supabase.from("case_notes").delete().eq("id", s(fd, "note_id")!).select("id");
-  back(caseId, changed(r));
+  back(caseId, changed(r), "deleted");
 }
 
 // PDPA consent on the student. RLS lets the case's staff and admin change it; a viewer cannot.

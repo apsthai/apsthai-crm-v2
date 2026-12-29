@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
+import { btn, btnRedSmall, btnSmall } from "@/components/buttons";
 import { DatePick } from "@/components/date-pick";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
@@ -18,7 +19,7 @@ const CURRENCIES = ["GBP", "USD", "EUR", "SGD", "AUD", "NZD", "CAD", "CHF", "JPY
 const toNum = (t: string) => { const n = Number(t.replace(/,/g, "").trim() || 0); return Number.isFinite(n) ? n : NaN; };
 const cents = (t: string) => Math.round(toNum(t) * 100) || 0;
 const f = (c: number) => n2(c / 100);
-const ghost = "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy";
+const ghost = btnSmall;
 const card = "flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5";
 const h2 = "text-base font-semibold text-slate-900";
 const NEW = "new supplier";
@@ -120,11 +121,11 @@ export function BillForm({ bill: b, activities, suppliers, today }: { bill?: Bil
               </select>
               <input aria-label={`Line ${i + 1}: amount`} value={l.amount} onChange={(e) => setLine(l.key, { amount: e.target.value })} inputMode="decimal" placeholder={currency} className={`${inputCls} text-right`} />
               {money("THB", f(T[i]))}{money("Tax share", f(X[i]))}{money("Total cost", f(T[i] + X[i]), true)}
-              <span className="sm:text-right">{lines.length > 1 && asking !== l.key && <button type="button" aria-label={`Delete line ${i + 1}`} onClick={() => (l.label.trim() || l.amount ? setAsking(l.key) : drop(l.key))} className={ghost}>Delete</button>}</span>
+              <span className="sm:text-right">{lines.length > 1 && asking !== l.key && <button type="button" aria-label={`Delete line ${i + 1}`} onClick={() => (l.label.trim() || l.amount ? setAsking(l.key) : drop(l.key))} className={btnRedSmall}>Delete</button>}</span>
               {asking === l.key && (
                 <span className="flex flex-wrap items-center gap-2 text-[13px] text-slate-600 sm:col-span-full">Delete this?
-                  <button type="button" onClick={() => drop(l.key)} className="rounded-lg border border-red-300 bg-white px-3 py-1.5 font-medium text-brand-red">Yes, delete</button>
-                  <button type="button" onClick={() => setAsking(null)} className={ghost}>Keep</button></span>
+                  <button type="button" onClick={() => drop(l.key)} className={btnRedSmall}>Yes, delete</button>
+                  <button type="button" onClick={() => setAsking(null)} className={ghost}>No</button></span>
               )}
             </div>
           ))}
@@ -138,7 +139,7 @@ export function BillForm({ bill: b, activities, suppliers, today }: { bill?: Bil
       </section>
       <div className="flex flex-wrap items-center justify-end gap-3">
         {(msg || error) && <span role="alert" className="mr-auto text-[13px] text-brand-red">{msg || error}</span>}
-        {b && <Link href="/financial/bills" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-600">Cancel</Link>}
+        {b && <Link href="/financial/bills" className={btn}>Cancel</Link>}
         <Submit busy={busy}>{b ? "Save changes" : "Save bill"}</Submit>
       </div>
     </form>

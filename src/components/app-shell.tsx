@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { cache } from "react";
 
+import { btnSmall } from "@/components/buttons";
 import { getMe, isViewer, seesAll } from "@/lib/auth";
 import { todayBangkok } from "@/lib/dates";
 import { loadNeeds } from "@/lib/needs";
@@ -83,7 +84,7 @@ export async function AppShell({ active, children }: { name?: string; active: st
             {!viewer && <NewMenu workLog={workLog} />}
             <Link href="/account" className="flex min-h-10 items-center gap-1.5 hover:text-navy" title="My account · change password"><Icon name="person" size={20} />{me.codename}</Link>
             <form action="/auth/signout" method="post" className="hidden md:block">
-              <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] hover:border-navy hover:text-navy">Sign out</button>
+              <button className={btnSmall}>Sign out</button>
             </form>
           </div>
         </div>
@@ -112,7 +113,7 @@ export async function AppShell({ active, children }: { name?: string; active: st
 export async function TodayTabs({ active }: { active: string }) {
   const { me } = await getMe();
   if (!seesAll(me)) return null;
-  const tabs = [["/dashboard", "My day"], ["/flight-deck", "Flight Deck"], ...(me.role === "admin" ? [["/team", "Team"]] : [])];
+  const tabs = [["/dashboard", "Today"], ["/flight-deck", "Flight Deck"], ...(me.role === "admin" ? [["/team", "Team usage"]] : [])];
   return (
     <nav aria-label="Today" className="no-print flex flex-wrap gap-1 self-start rounded-lg bg-slate-200 p-1 text-sm">
       {tabs.map(([href, label]) => (

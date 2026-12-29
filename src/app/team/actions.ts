@@ -5,9 +5,9 @@ import { redirect } from "next/navigation";
 import { getMe } from "@/lib/auth";
 
 const s = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
-function back(path: string, error?: { message: string } | null): never {
+function back(path: string, error?: { message: string } | null, ok = "1"): never {
   revalidatePath("/", "layout");
-  redirect(`${path}?${error ? `err=${encodeURIComponent(error.message)}` : "ok=1"}`);
+  redirect(`${path}?${error ? `err=${encodeURIComponent(error.message)}` : `ok=${ok}`}`);
 }
 
 export async function saveNotice(fd: FormData) {
@@ -16,14 +16,14 @@ export async function saveNotice(fd: FormData) {
   const id = s(fd, "id"), body = s(fd, "body");
   if (!body) back("/team", { message: "Write the notice first" });
   const { error } = id ? await supabase.from("notices").update({ body }).eq("id", id) : await supabase.from("notices").insert({ body });
-  back("/team", error);
+  back("/team", error, id ? "1" : "sent");
 }
 
 export async function deleteNotice(fd: FormData) {
   const { supabase, me } = await getMe();
   if (me.role !== "admin") redirect("/dashboard");
   const { error } = await supabase.from("notices").delete().eq("id", s(fd, "id"));
-  back("/team", error);
+  back("/team", error, "deleted");
 }
 
 // "I have read this" on Today.

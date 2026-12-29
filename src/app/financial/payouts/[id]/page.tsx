@@ -127,7 +127,7 @@ export default async function PayoutSummary({ params }: { params: Promise<{ id: 
               <th style={{ ...head, width: 28, textAlign: "center" }}>No.</th>
               <th style={head}>{hasWork ? "Student or work" : "Student · service"}</th>
               <th style={head}>{hasWork ? "Invoice · date" : "Invoice · money in"}</th>
-              <th style={{ ...head, textAlign: "right" }}>{team ? hasWork ? "Before split (THB)" : "Before VAT (THB)" : "THB in"}</th>
+              <th style={{ ...head, textAlign: "right" }}>{team ? hasWork ? "Before split (THB)" : "Without VAT (THB)" : "THB in"}</th>
               <th style={{ ...head, textAlign: "right" }}>Share</th>
               <th style={{ ...head, textAlign: "right" }}>Amount (THB)</th>
             </tr>
@@ -184,11 +184,11 @@ export default async function PayoutSummary({ params }: { params: Promise<{ id: 
         <div style={{ marginTop: "auto", fontSize: 11, color: "#4b5563", display: "flex", flexDirection: "column", gap: 4 }}>
           <div style={{ fontWeight: 700, color: NAVY }}>How this is worked out</div>
           {team ? (
-            <div>Commission is a percentage of the money the school paid us, before VAT, counted in the month the money came in.
+            <div>Commission is a percentage of the money the school paid us, without VAT, counted in the month the money came in.
               When two people share a case, the amount is split equally (1/2).
               {lines.some((l) => l.work) && " Work paid per piece is the number of pieces times the rate, split equally between the people on it."}
               {hasFix && " A correction adds or takes off the difference on something already paid in an earlier round."}
-              {hasAct && " For an activity, the team shares a percentage of its profit (money in before VAT, minus costs); a supervisor gets a percentage of what is left after the team."} Paid on the pay date above.</div>
+              {hasAct && " For an activity, the team shares a percentage of its profit (money in without VAT, minus costs); a supervisor gets a percentage of what is left after the team."} Paid on the pay date above.</div>
           ) : (
             <div>The partner&apos;s share is the agreed percentage of the THB that came in for the students it referred, VAT included.
               Paid on the last day of the month after the money came in (27 December in December).</div>

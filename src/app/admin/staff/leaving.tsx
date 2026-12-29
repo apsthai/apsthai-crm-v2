@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { btn, formEnd } from "@/components/buttons";
 import { DatePick } from "@/components/date-pick";
 import { inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
@@ -11,7 +12,7 @@ export type LeavingInfo = {
   leaving_date: string | null; lists: string[]; cases: number; tasks: number;
   payouts: { id: string; pay_date: string; status: string; amount: number }[];
 };
-const ghost = "rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-navy hover:border-navy";
+const ghost = btn;
 const baht = (n: number) => `฿${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const Row = ({ a, b }: { a: string; b: React.ReactNode }) => (
@@ -41,8 +42,10 @@ export function Leaving({ id, name, info, today, takers }:
           <form action={saveLeaving} className="flex flex-wrap items-center gap-2">
             <input type="hidden" name="id" value={id} />
             <DatePick name="leaving_date" defaultValue={date} label="Leaving date" onChange={setDate} />
-            <Submit>Save leaving date</Submit>
-            {!info.leaving_date && <button type="button" onClick={() => setDate(null)} className={ghost}>Cancel</button>}
+            <span className={`${formEnd} ml-auto`}>
+              {!info.leaving_date && <button type="button" onClick={() => setDate(null)} className={ghost}>Cancel</button>}
+              <Submit>{info.leaving_date ? "Save changes" : "Save leaving date"}</Submit>
+            </span>
           </form>
           <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
             <div>

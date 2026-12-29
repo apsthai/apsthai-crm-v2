@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { btn, btnSmall, formEnd } from "@/components/buttons";
 import { MonthPick } from "@/components/date-pick";
 import { EducationFields } from "@/components/education-fields";
 import { PdpaFields } from "@/components/pdpa-fields";
@@ -100,8 +101,8 @@ export function NewCaseForm({ students, services, channels, staff, me, thisYear,
             ))}
             {q.trim() && matches.length === 0 && <p className="text-sm text-slate-500">No student found.</p>}
             <button type="button" onClick={() => { setMode("new"); setSt({ ...st, nickname: st.nickname || q.trim() }); }}
-              className="justify-self-start rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-navy hover:border-navy">
-              + New student
+              className={`${btn} justify-self-start`}>
+              + Add student
             </button>
           </div>
         )}
@@ -138,7 +139,7 @@ export function NewCaseForm({ students, services, channels, staff, me, thisYear,
                   <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-white px-3 py-2">
                     <StudentLine s={s} />
                     <button type="button" onClick={() => choose(s)}
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] font-medium text-navy hover:border-navy">Use this student</button>
+                      className={btnSmall}>Use this student</button>
                   </div>
                 ))}
                 <label className="flex items-center gap-2 text-amber-900">
@@ -229,10 +230,10 @@ export function NewCaseForm({ students, services, channels, staff, me, thisYear,
       </Box>
 
       {state.error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-brand-red">Could not save: {state.error}</p>}
-      <div className="flex items-center gap-3">
-        <Submit className={ready ? "" : "pointer-events-none opacity-50"}>Create case</Submit>
-        <Link href="/cases" className="text-sm text-slate-600 hover:text-navy">Cancel</Link>
+      <div className={formEnd}>
         {!ready && <span className="text-[13px] text-slate-500">Choose or add a student, a service and an intake.</span>}
+        <Link href="/cases" className={btn}>Cancel</Link>
+        <Submit className={ready ? "" : "pointer-events-none opacity-50"}>Create case</Submit>
       </div>
     </form>
   );

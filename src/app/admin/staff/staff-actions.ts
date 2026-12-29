@@ -71,7 +71,7 @@ export async function deleteStaff(fd: FormData) {
   if (cs.count || tm.count) return back("/admin/staff", "This person is on cases or in a team, so they cannot be deleted");
   await sb.from("kpi_targets").delete().eq("staff_id", id);
   const { error } = await sb.from("staff").delete().eq("id", id);
-  back("/admin/staff", inUse(error, "This person"));
+  back("/admin/staff", inUse(error, "This person"), "deleted");
 }
 
 // The first day the person no longer works here (blank = staying). Access, new work and unpaid rounds follow from it.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { btnMain } from "@/components/buttons";
 import { Field, inputCls } from "@/components/fields";
 import { createClient } from "@/lib/supabase/client";
 
@@ -40,7 +41,7 @@ export function PasswordForm() {
       <Field label="New password again"><input name="again" type="password" autoComplete="new-password" required minLength={8} className={inputCls} /></Field>
       {msg && <p role={msg.ok ? "status" : "alert"} className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-brand-red"}`}>{msg.text}</p>}
       <button type="submit" disabled={busy}
-        className="self-start rounded-lg bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy-dark disabled:opacity-60">
+        className={`${btnMain} self-start`}>
         {busy ? "Saving…" : "Change password"}
       </button>
     </form>

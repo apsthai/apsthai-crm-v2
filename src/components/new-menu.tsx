@@ -1,5 +1,6 @@
 "use client";
 
+import { btn } from "./buttons";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Icon } from "./icons";
@@ -41,7 +42,7 @@ export function NewMenu({ workLog, phone = false, on = false }: { workLog: boole
           <button type="button" aria-label="Close" tabIndex={-1} onClick={close} className="absolute inset-0 bg-slate-900/40" />
           <div role="dialog" aria-modal="true" aria-label="New" className="relative rounded-t-2xl bg-white pb-[max(1rem,env(safe-area-inset-bottom))]">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3"><h2 className="text-lg font-semibold text-slate-900">New</h2>
-              <button type="button" onClick={close} className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm text-navy">Close</button></div>
+              <button type="button" onClick={close} className={btn}>Close</button></div>
             {items}
           </div>
         </div>

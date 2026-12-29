@@ -26,5 +26,5 @@ export async function deleteBill(fd: FormData) {
   if (me.role !== "admin") redirect("/financial/bills");
   const { error } = await supabase.rpc("delete_supplier_bill", { p_id: String(fd.get("id") ?? "") });
   revalidatePath("/", "layout");
-  redirect(`/financial/bills?${error ? `err=${encodeURIComponent(error.message)}` : "ok=1"}`);
+  redirect(`/financial/bills?${error ? `err=${encodeURIComponent(error.message)}` : "ok=deleted"}`);
 }

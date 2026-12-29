@@ -31,5 +31,5 @@ export async function deleteItem(fd: FormData) {
   if (isViewer(me)) redirect(url);
   const { error } = await supabase.rpc("delete_work_item", { p_id: s(fd, "id") });
   revalidatePath("/", "layout");
-  redirect(`${url}&${error ? `err=${encodeURIComponent(error.message)}` : "ok=1"}`);
+  redirect(`${url}&${error ? `err=${encodeURIComponent(error.message)}` : "ok=deleted"}`);
 }

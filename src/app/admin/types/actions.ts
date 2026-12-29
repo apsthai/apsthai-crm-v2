@@ -53,7 +53,7 @@ export async function addPerson(fd: FormData) {
 export async function removePerson(fd: FormData) {
   const sb = await adminDb();
   const { error } = await sb.from(PEOPLE[kindOf(fd)]).delete().eq("id", s(fd, "id")!);
-  back(here(s(fd, "type_id")), error);
+  back(here(s(fd, "type_id")), error, "removed");
 }
 
 export async function saveRate(fd: FormData) {
@@ -71,7 +71,7 @@ export async function deleteRate(fd: FormData) {
   const { count } = await sb.from("piece_rates").select("id", { count: "exact", head: true }).eq("type_id", type);
   if ((count ?? 0) <= 1) return back(here(type), "A type needs at least one rate. Change this one instead");
   const { error } = await sb.from("piece_rates").delete().eq("id", s(fd, "id")!);
-  back(here(type), error);
+  back(here(type), error, "deleted");
 }
 
 // Switched off from a date: it can no longer be picked. Its history and payouts stay. No date = in use again.
@@ -88,5 +88,5 @@ export async function deleteType(fd: FormData) {
   const id = s(fd, "id")!;
   const { error } = await sb.from(TABLE[kindOf(fd)]).delete().eq("id", id);
   if (error) return back(here(id), inUse(error, "This type") ?? error);
-  back(here());
+  back(here(), null, "deleted");
 }

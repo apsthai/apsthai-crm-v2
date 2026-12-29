@@ -45,7 +45,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
             ))}
           </nav>
         </div>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[620px] border-collapse text-sm">
             <thead>
               <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">

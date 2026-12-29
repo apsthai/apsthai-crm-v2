@@ -2,7 +2,7 @@
 
 import { adminDb, back, inUse, num, s } from "../shared";
 
-const go = (id: string | null, e?: string | { message: string } | null) => back(`/admin/services${id ? `?open=${id}` : ""}`, e);
+const go = (id: string | null, e?: string | { message: string } | null, ok = "1") => back(`/admin/services${id ? `?open=${id}` : ""}`, e, ok);
 
 // A new service starts with a copy of another service's stages, so it can be used straight away.
 export async function addService(fd: FormData) {
@@ -110,7 +110,7 @@ export async function deleteService(fd: FormData) {
     const { error } = await step();
     if (error) return go(id, inUse(error, "This service"));
   }
-  go(null);
+  go(null, null, "deleted");
 }
 
 // Bound to a stage's Delete button inside the service form. Only for a stage no case has reached and nothing counts at.
@@ -120,5 +120,5 @@ export async function deleteStage(stageId: string, fd: FormData) {
   const { data: st } = await sb.from("stages").select("milestone").eq("id", stageId).single();
   if (st?.milestone === "success") return go(cat, "This is the success stage. Choose another success stage first");
   const { error } = await sb.from("stages").delete().eq("id", stageId).eq("category_id", cat);
-  go(cat, inUse(error, "This stage") && "A case or a school rate uses this stage. Untick Shown instead");
+  go(cat, inUse(error, "This stage") && "A case or a school rate uses this stage. Untick Shown instead", "deleted");
 }

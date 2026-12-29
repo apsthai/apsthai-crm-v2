@@ -34,7 +34,7 @@ export function ActivityTable({ rows, today, payIfNow }: { rows: ActivityRow[]; 
         <Field label="Find" className="flex-[0_1_260px]"><input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Activity or student" className={inputCls} /></Field>
       </div>
       <section className="rounded-xl border border-slate-200 bg-white">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full border-collapse text-sm sm:min-w-[820px]">
             <thead><tr>
               <th className={th}>Activity</th><th className={`${th} hidden text-right sm:table-cell`}>Money in</th><th className={`${th} hidden text-right sm:table-cell`}>Costs</th>

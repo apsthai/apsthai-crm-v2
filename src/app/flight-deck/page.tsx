@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { btnSmall } from "@/components/buttons";
 import { AppShell, Bar, Card, TodayTabs } from "@/components/app-shell";
 import { getMe, seesAll } from "@/lib/auth";
 import { loadCycles, type CycleData } from "@/lib/cycle-data";
@@ -61,7 +62,7 @@ function CyclePicker({ view, thisYear }: { view: string; thisYear: number }) {
           {ys.slice(0, -1).map((y) => <option key={y} value={`${y}v${y + 1}`}>{`${y}-${String(y + 1).slice(2)} vs ${y + 1}-${String(y + 2).slice(2)}`}</option>)}
         </optgroup>
       </select>
-      <button className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-navy">Show</button>
+      <button className={btnSmall}>Show</button>
     </form>
   );
 }

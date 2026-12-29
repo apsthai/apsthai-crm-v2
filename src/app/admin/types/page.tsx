@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { btn, btnMain, btnSmall, formEnd } from "@/components/buttons";
 import { AppShell } from "@/components/app-shell";
 import { DatePick } from "@/components/date-pick";
 import { DeleteButton } from "@/components/delete-button";
@@ -20,7 +21,7 @@ type Piece = {
 };
 type Staff = { id: string; codename: string };
 
-const ghost = "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy";
+const ghost = btnSmall;
 const th = "border-b border-slate-200 px-5 py-2.5 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase";
 const td = "border-b border-slate-100 px-5 py-3 align-top";
 const baht = (n: number) => `฿${Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
@@ -71,7 +72,7 @@ export default async function TypesPage({ searchParams }: { searchParams: Promis
         <Head title="Activity types" sub="Shown when a new activity is opened. Everything here is a starting value and can be changed on each activity."
           add="+ Add activity type" href="/admin/types?edit=new-activity" />
         {adding === "activity" && <Panel title="New activity type"><ActivityForm staff={staff} /></Panel>}
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead><tr>{["Type", "Team share", "Usual team", "Supervisor", ""].map((h, i) => <th key={i} className={th}>{h}</th>)}</tr></thead>
             <tbody>
@@ -99,13 +100,13 @@ export default async function TypesPage({ searchParams }: { searchParams: Promis
             </tbody>
           </table>
         </div>
-        <p className="px-5 py-3.5 text-[13px] text-slate-500">Paid by the month the activity is closed. A supervisor is added on the activity and paid every quarter.</p>
+        <p className="px-5 py-3.5 text-[13px] text-slate-500">Paid by the month the activity is closed. A supervisor is added on the activity and paid every 3 months.</p>
       </section>
 
       <section className="rounded-xl border border-slate-200 bg-white">
         <Head title="Paid per piece" sub="Each type here gets its own tab in Work log." add="+ Add piece type" href="/admin/types?edit=new-piece" />
         {adding === "piece" && <Panel title="New piece type"><PieceForm today={today} /></Panel>}
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <thead><tr>{["Type", "Rate", "Who receives it", "Paid", ""].map((h, i) => <th key={i} className={th}>{h}</th>)}</tr></thead>
             <tbody>
@@ -117,7 +118,7 @@ export default async function TypesPage({ searchParams }: { searchParams: Promis
                     <td className={`${td} font-semibold text-slate-900`}>{p.name}{offTag(p.off_from)}</td>
                     <td className={td}>{r ? <>{baht(r.rate)} per {p.unit}{r.from_date > today && <span className="block text-[13px] text-slate-500">from {fmtDate(r.from_date)}</span>}</> : "No rate yet"}</td>
                     <td className={td}>Chosen each time{p.people.length ? `. Usual: ${names(p.people)}` : ""}</td>
-                    <td className={td}>{p.cycle === "quarterly" ? "Quarterly" : "Monthly"}</td>
+                    <td className={td}>{p.cycle === "quarterly" ? "Every 3 months" : "Monthly"}</td>
                     <td className={`${td} text-right`}>{editLink(p.id, p.name)}</td>
                   </tr>,
                   editP?.id === p.id && (
@@ -151,7 +152,7 @@ function Head({ title, sub, add, href }: { title: string; sub: string; add: stri
         <h2 className="text-base font-semibold text-slate-900">{title}</h2>
         <p className="mt-0.5 text-[13px] text-slate-500">{sub}</p>
       </div>
-      <Link href={href} scroll={false} data-edit className="rounded-lg bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy-dark">{add}</Link>
+      <Link href={href} scroll={false} data-edit className={btnMain}>{add}</Link>
     </div>
   );
 }
@@ -168,7 +169,7 @@ const Box = ({ title, sub, children }: { title: string; sub: string; children: R
     {children}
   </div>
 );
-const Cancel = ({ href = "/admin/types" }: { href?: string }) => <Link href={href} scroll={false} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-600">Cancel</Link>;
+const Cancel = ({ href = "/admin/types" }: { href?: string }) => <Link href={href} scroll={false} className={btn}>Cancel</Link>;
 
 function ActivityForm({ staff, a }: { staff: Staff[]; a?: Activity }) {
   return (
@@ -182,8 +183,7 @@ function ActivityForm({ staff, a }: { staff: Staff[]; a?: Activity }) {
         </select>
       </Field>
       <Field label="Supervisor share (%)" className="flex-[1_1_130px]"><input name="supervisor_pct" defaultValue={a ? Number(a.supervisor_pct) : 15} required inputMode="decimal" className={inputCls} /></Field>
-      <Submit>{a ? "Save" : "Add"}</Submit>
-      {!a && <Cancel />}
+      <div className={`${formEnd} w-full`}>{!a && <Cancel />}<Submit>{a ? "Save changes" : "Add activity type"}</Submit></div>
     </form>
   );
 }
@@ -199,7 +199,7 @@ function PieceForm({ p, today, lockCycle = false }: { p?: Piece; today: string; 
         <Field label="The date is" className="flex-[1_1_140px]"><input name="date_label" defaultValue={p?.date_label} maxLength={40} placeholder="Published on" className={inputCls} /></Field>
         <Field label="Paid" className="flex-[1_1_120px]">
           <select name={lockCycle ? undefined : "cycle"} disabled={lockCycle} defaultValue={p?.cycle ?? "next_month"} title={lockCycle ? "Cannot change once the type has items" : undefined} className={inputCls}>
-            <option value="next_month">Monthly</option><option value="quarterly">Quarterly</option>
+            <option value="next_month">Monthly</option><option value="quarterly">Every 3 months</option>
           </select>
           {lockCycle && <input type="hidden" name="cycle" value={p!.cycle} />}
         </Field>
@@ -208,16 +208,15 @@ function PieceForm({ p, today, lockCycle = false }: { p?: Piece; today: string; 
         </Field>
       </div>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-        <label className={tick}><input type="checkbox" name="has_link" defaultChecked={p?.has_link} className="size-4" />Each item has a link (the same link cannot be added twice)</label>
-        <label className={tick}><input type="checkbox" name="counts_many" defaultChecked={p?.counts_many} className="size-4" />One entry can count several</label>
+        <label className={tick}><input type="checkbox" name="has_link" defaultChecked={p?.has_link} className="size-4 accent-navy" />Each item has a link (the same link cannot be added twice)</label>
+        <label className={tick}><input type="checkbox" name="counts_many" defaultChecked={p?.counts_many} className="size-4 accent-navy" />One entry can count several</label>
       </div>
       <div className="flex flex-wrap items-end gap-3">
         {!p && <>
           <Field label="Rate (฿ each)" className="w-32"><input name="rate" required inputMode="decimal" className={inputCls} /></Field>
           <div className="flex flex-col gap-1"><span className="text-[13px] font-medium text-slate-600">Rate from</span><DatePick name="from_date" defaultValue={`${today.slice(0, 7)}-01`} label="Rate from" /></div>
         </>}
-        <Submit>{p ? "Save" : "Add"}</Submit>
-        {!p && <Cancel />}
+        <div className={`${formEnd} ml-auto`}>{!p && <Cancel />}<Submit>{p ? "Save changes" : "Add piece type"}</Submit></div>
       </div>
     </form>
   );
@@ -231,7 +230,7 @@ function People({ kind, typeId, people, staff, sub }: { kind: string; typeId: st
         {people.map((p) => (
           <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-1.5">
             <span className="font-medium">{p.staff.codename}</span>
-            <DeleteButton small action={removePerson} fields={{ kind, id: p.id, type_id: typeId }} label="Take off" question={`Take ${p.staff.codename} off?`} confirm="Yes" />
+            <DeleteButton small action={removePerson} fields={{ kind, id: p.id, type_id: typeId }} label="Take off" question={`Take ${p.staff.codename} off?`} confirm="Yes, take off" />
           </li>
         ))}
         {!people.length && <li className="py-1 text-slate-500">Nobody yet.</li>}
@@ -254,9 +253,9 @@ function Rates({ p, used, editing, today }: { p: Piece; used: Set<string>; editi
         {p.rates.map((r) => (
           <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 py-1.5">
             <span><b>{baht(r.rate)}</b> per {p.unit}<span className="block text-[13px] text-slate-500">from {fmtDate(r.from_date)}</span></span>
-            {used.has(r.id) ? <span className="text-xs text-slate-500">In use</span> : (
+            {used.has(r.id) ? <span className="text-xs text-slate-500">Locked: in use</span> : (
               <span className="inline-flex flex-wrap items-center gap-1.5">
-                <Link href={`/admin/types?edit=${p.id}&rate=${r.id}`} scroll={false} data-edit className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-navy">Edit</Link>
+                <Link href={`/admin/types?edit=${p.id}&rate=${r.id}`} scroll={false} data-edit className={btnSmall}>Edit</Link>
                 {p.rates.length > 1 && <DeleteButton small action={deleteRate} fields={{ id: r.id, type_id: p.id }} question="Delete this rate?" />}
               </span>
             )}
@@ -267,7 +266,7 @@ function Rates({ p, used, editing, today }: { p: Piece; used: Set<string>; editi
         <input type="hidden" name="type_id" value={p.id} />{editing && <input type="hidden" name="id" value={editing.id} />}
         <Field label={editing ? "Edit rate (฿)" : "New rate (฿)"}><input name="rate" defaultValue={editing ? Number(editing.rate) : ""} required inputMode="decimal" className={`${inputCls} !w-32`} /></Field>
         <div className="flex flex-col gap-1"><span className="text-[13px] font-medium text-slate-600">From</span><DatePick name="from_date" defaultValue={editing?.from_date ?? today} label="Rate from" /></div>
-        <div className="flex gap-2"><Submit variant="ghost">{editing ? "Save changes" : "Save new rate"}</Submit>{editing && <Cancel href={`/admin/types?edit=${p.id}`} />}</div>
+        <div className={formEnd}>{editing && <Cancel href={`/admin/types?edit=${p.id}`} />}<Submit>{editing ? "Save changes" : "Save new rate"}</Submit></div>
       </form>
     </Box>
   );

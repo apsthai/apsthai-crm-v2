@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { btn, btnSmall, formEnd } from "@/components/buttons";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
 import { COUNTRIES, n2 } from "@/lib/fin";
@@ -58,7 +59,7 @@ export function SchoolsTable({ schools, categories, stages, open }:
           </select>
         </div>
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[820px] border-collapse text-sm">
           <thead>
             <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
@@ -88,7 +89,7 @@ export function SchoolsTable({ schools, categories, stages, open }:
                   <td className="border-b border-slate-100 px-4 py-2.5">{s.default_currency ?? "-"}</td>
                   <td className="border-b border-slate-100 px-4 py-2.5 text-right">
                     <button type="button" onClick={() => setEditing(isOpen ? null : s.id)} aria-expanded={isOpen}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy">{isOpen ? "Close" : "Edit"}</button>
+                      className={btnSmall}>{isOpen ? "Close" : "Edit"}</button>
                   </td>
                 </tr>,
                 isOpen && (
@@ -128,7 +129,7 @@ function EditSchool({ school, products, categories, stages, onClose }:
           </Field>
         </div>
         {products.length > 0 && (
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full min-w-[820px] border-collapse text-sm">
               <thead>
                 <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
@@ -146,9 +147,9 @@ function EditSchool({ school, products, categories, stages, onClose }:
             </p>
           </div>
         )}
-        <div className="flex gap-2">
-          <Submit>Save</Submit>
-          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-600">Cancel</button>
+        <div className={formEnd}>
+          <button type="button" onClick={onClose} className={btn}>Cancel</button>
+          <Submit>Save changes</Submit>
         </div>
       </form>
       <form action={addSchoolService} className="flex flex-wrap items-end gap-2 border-t border-slate-200 pt-3">
@@ -163,7 +164,7 @@ function EditSchool({ school, products, categories, stages, onClose }:
           <select name="how" defaultValue="percent" className={inputCls}><option value="percent">% of the fee</option><option value="fixed">Fixed amount</option></select>
         </Field>
         <Field label="Rate or amount"><input name="value" defaultValue="10" inputMode="decimal" className={`${inputCls} w-28 text-right`} /></Field>
-        <Submit variant="ghost">Add</Submit>
+        <Submit variant="ghost">Add service</Submit>
       </form>
       {school.canDelete && (
         <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3 text-[13px] text-slate-500">
@@ -218,7 +219,7 @@ function ProductRows({ p, stages }: { p: Product; stages: Stage[] }) {
           <select name={`repeat_${p.id}`} defaultValue={t?.repeat ?? "once"} className={sel}><option value="once">Once</option><option value="yearly">Every year</option><option value="termly">Every term</option></select>
         </td>
         <td className="px-2 pt-2 text-right">
-          {p.canDelete && <DeleteButton inForm small action={deleteSchoolService.bind(null, p.id)} question={`Remove ${p.category!.name_en}?`} label="Remove" />}
+          {p.canDelete && <DeleteButton inForm small action={deleteSchoolService.bind(null, p.id)} question={`Remove ${p.category!.name_en}?`} label="Remove" confirm="Yes, remove" />}
         </td>
       </tr>
       <tr>

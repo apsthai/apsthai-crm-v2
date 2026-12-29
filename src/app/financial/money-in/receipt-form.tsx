@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
+import { btn, btnRedSmall, btnSmall } from "@/components/buttons";
 import { DatePick } from "@/components/date-pick";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
@@ -24,7 +25,7 @@ type Part = { key: number; kind: Kind | ""; pick: string; inv: string; text: str
 
 const toNum = (t: string) => { const n = Number(t.replace(/,/g, "").trim() || 0); return Number.isFinite(n) ? n : NaN; };
 const cents = (t: string) => Math.round(toNum(t) * 100);
-const ghost = "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy";
+const ghost = btnSmall;
 const NO_CASE = "none", ELSE = "else", TYPED = "typed";
 const numberFor = (iso: string, last: Record<string, number>) => {
   const m = iso.slice(0, 7).replace("-", "");
@@ -248,7 +249,7 @@ export function ReceiptForm({ invoices, cases, activities, usual, last, schedule
                   <option value="" disabled>Choose</option>{KINDS.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
                 </select>
                 <input aria-label={`Amount of part ${i + 1}`} value={p.amt} onChange={(e) => change(p.key, { amt: e.target.value })} inputMode="decimal" placeholder="THB incl. VAT" className={`${inputCls} !w-36 text-right`} />
-                {parts.length > 2 && <button type="button" aria-label={`Remove part ${i + 1}`} onClick={() => { setNote(""); setParts(parts.filter((x) => x.key !== p.key)); }} className={ghost}>Remove</button>}
+                {parts.length > 2 && <button type="button" aria-label={`Remove part ${i + 1}`} onClick={() => { setNote(""); setParts(parts.filter((x) => x.key !== p.key)); }} className={btnRedSmall}>Remove</button>}
               </div>
               {picker(p, false)}
             </div>
@@ -280,7 +281,7 @@ export function ReceiptForm({ invoices, cases, activities, usual, last, schedule
         {msg ? <span role="alert" className="text-[13px] text-brand-red">{msg}</span>
           : <span className="text-[13px] text-slate-500">{edit ? "The same receipt number cannot be saved twice." : "The next number is filled in. The same receipt number cannot be saved twice."}</span>}
         <span className="flex gap-2">
-          {edit && <Link href={cancelHref} scroll={false} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-600">Cancel</Link>}
+          {edit && <Link href={cancelHref} scroll={false} className={btn}>Cancel</Link>}
           <Submit busy={busy}>{edit ? "Save changes" : "Save money in"}</Submit>
         </span>
       </div>

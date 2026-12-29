@@ -34,5 +34,5 @@ export async function deleteRule(fd: FormData) {
     .eq("category_id", r.category_id).gte("intake", r.effective_intake);
   if (count) return back("/admin/rules", "Cases already fall under this rule, so add a new rate instead");
   const { error } = await sb.from("payout_rules").delete().eq("id", id);
-  back("/admin/rules", inUse(error, "This rule"));
+  back("/admin/rules", inUse(error, "This rule"), "deleted");
 }

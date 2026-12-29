@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { btnMain, btnRed, formEnd } from "@/components/buttons";
 import { AppShell, Card } from "@/components/app-shell";
 import { inputCls } from "@/components/fields";
 import { Flash } from "@/components/flash";
@@ -74,17 +75,17 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
                   <form action={approve}>
                     <input type="hidden" name="id" value={i.id} />
                     {missing.length > 0
-                      ? <button type="button" disabled className="rounded-lg border border-transparent bg-navy px-4 py-2 text-sm font-medium text-white opacity-40">Approve</button>
+                      ? <button type="button" disabled className={btnMain}>Approve</button>
                       : <Submit>Approve</Submit>}
                   </form>
                   <details className="relative">
-                    <summary className="cursor-pointer list-none rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-brand-red hover:bg-red-50">Reject</summary>
+                    <summary className={btnRed}>Reject</summary>
                     <form action={reject} className="absolute right-0 z-20 mt-2 flex w-72 flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
                       <input type="hidden" name="id" value={i.id} />
                       <label className="flex flex-col gap-1 text-[13px] font-medium text-slate-600">Why? (required, the staff will see this)
                         <textarea name="reason" required rows={3} className={inputCls} />
                       </label>
-                      <Submit variant="danger">Reject</Submit>
+                      <div className={formEnd}><Submit variant="danger">Yes, reject</Submit></div>
                     </form>
                   </details>
                 </div>

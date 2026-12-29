@@ -2,20 +2,23 @@
 
 import { startTransition, useActionState, useState } from "react";
 import Link from "next/link";
+import { btn } from "@/components/buttons";
 import { CasePick, type CaseOption } from "@/components/case-pick";
 import { DatePick } from "@/components/date-pick";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
 import { saveWork } from "./actions";
+import type { From } from "./shared";
 
 export type WorkIn = { id: string | null; caseId: string; noCase: boolean; title: string; details: string; to: string; due: string };
 
-export function WorkForm({ work, cases, people, cancel }: { work: WorkIn; cases: CaseOption[]; people: { id: string; codename: string }[]; cancel: string }) {
+export function WorkForm({ work, cases, people, cancel, from }: { work: WorkIn; cases: CaseOption[]; people: { id: string; codename: string }[]; cancel: string; from: From }) {
   const [err, action, busy] = useActionState(saveWork, null);
   const [caseId, setCase] = useState(work.caseId);
   const [none, setNone] = useState(work.noCase);
   return (
     <form className="flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); }}>
+      <input type="hidden" name="from" value={from} />
       {work.id && <input type="hidden" name="id" value={work.id} />}
       {!none && <CasePick cases={cases} value={caseId} onChange={setCase} name="case_id" />}
       <label className="flex min-h-8 items-center gap-2 text-sm"><input type="checkbox" name="no_case" checked={none} onChange={(e) => setNone(e.target.checked)} className="size-4 accent-navy" />Not about a case</label>
@@ -33,7 +36,7 @@ export function WorkForm({ work, cases, people, cancel }: { work: WorkIn; cases:
       <p className="text-[13px] text-slate-500">No ID card numbers or health details, as in Notes.</p>
       {err && <p role="alert" className="text-sm text-brand-red">{err}</p>}
       <div className="flex flex-wrap justify-end gap-2">
-        <Link href={cancel} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-navy hover:border-navy">Cancel</Link>
+        <Link href={cancel} className={btn}>Cancel</Link>
         <Submit busy={busy}>{work.id ? "Save changes" : "Send"}</Submit>
       </div>
     </form>

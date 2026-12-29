@@ -1,3 +1,4 @@
+import { btnSmall, formEnd } from "@/components/buttons";
 import { Card } from "@/components/app-shell";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
@@ -24,14 +25,14 @@ function NoteRow({ n, caseId, meId, isAdmin, who }: { n: Note; caseId: string; m
         <div className="mt-1.5 flex flex-wrap items-start gap-2">
           {mine && (
             // The key changes after a save, so the box comes back closed.
-            <details key={`${n.body}|${n.talked_on}|${n.talked_with}`} className="w-full text-[13px]">
-              <summary className="cursor-pointer text-navy" data-edit>Edit</summary>
+            <details key={`${n.body}|${n.talked_on}|${n.talked_with}`} className="text-[13px] open:w-full">
+              <summary className={btnSmall} data-edit>Edit</summary>
               <form action={updateNote} className="mt-2 flex flex-col gap-2">
                 <input type="hidden" name="case_id" value={caseId} />
                 <input type="hidden" name="note_id" value={n.id} />
                 <textarea name="body" required rows={4} maxLength={4000} defaultValue={n.body} aria-label="Note" className={inputCls} />
                 <div className="flex flex-wrap gap-2"><DatePick name="talked_on" defaultValue={n.talked_on} label="Date talked" /><WithSelect value={n.talked_with} /></div>
-                <div><Submit variant="ghost">Save</Submit></div>
+                <div className={formEnd}><Submit>Save changes</Submit></div>
               </form>
             </details>
           )}
@@ -66,7 +67,7 @@ export function NotesCard({ notes, caseId, meId, isAdmin, canAdd, today, who }: 
               placeholder={`e.g. Mother called about boarding houses, will decide next week. ${HINT}`} />
           </Field>
           <div className="flex flex-wrap gap-2"><DatePick name="talked_on" defaultValue={today} label="Date talked" /><WithSelect /></div>
-          <div><Submit>Add note</Submit></div>
+          <div className={formEnd}><Submit>Add note</Submit></div>
         </form>
       )}
     </Card>

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
+import { btn } from "@/components/buttons";
 import { DatePick } from "@/components/date-pick";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
@@ -69,12 +70,12 @@ export function ItemForm({ type, item, date: date0, staff, admin, cancelHref }: 
                 <input type="checkbox" name="staff" value={p.id} checked={who.includes(p.id)} onChange={() => toggle(p.id)} className="size-4" />{p.codename}
               </label>
             ))}
-            {admin && <button type="button" data-edit onClick={() => setAll(!all)} className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-[13px] text-navy hover:border-navy">{all ? "Show fewer" : "+ Someone else"}</button>}
+            {admin && <button type="button" data-edit onClick={() => setAll(!all)} className={btn}>{all ? "Show fewer" : "+ Someone else"}</button>}
           </div>
         </fieldset>
         <span className="flex gap-2">
-          {item && <Link href={cancelHref} scroll={false} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-600">Cancel</Link>}
-          <Submit busy={busy}>{item ? "Save changes" : "Add"}</Submit>
+          {item && <Link href={cancelHref} scroll={false} className={btn}>Cancel</Link>}
+          <Submit busy={busy}>{item ? "Save changes" : "Add item"}</Submit>
         </span>
       </div>
       {error && <p role="alert" className="text-[13px] text-brand-red">{error}</p>}

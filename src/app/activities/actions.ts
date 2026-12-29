@@ -32,5 +32,5 @@ async function run(fd: FormData, fn: string, args: Record<string, string>, done:
   redirect(error ? `/activities/${id}?err=${encodeURIComponent(error.message)}` : done(id));
 }
 export async function closeActivity(fd: FormData) { await run(fd, "close_activity", { p_month: String(fd.get("month") ?? "") }, (id) => `/activities/${id}?ok=1`); }
-export async function reopenActivity(fd: FormData) { await run(fd, "reopen_activity", {}, (id) => `/activities/${id}?ok=1`); }
-export async function deleteActivity(fd: FormData) { await run(fd, "delete_activity", {}, () => "/activities?ok=1"); }
+export async function reopenActivity(fd: FormData) { await run(fd, "reopen_activity", {}, (id) => `/activities/${id}?ok=reopened`); }
+export async function deleteActivity(fd: FormData) { await run(fd, "delete_activity", {}, () => "/activities?ok=deleted"); }

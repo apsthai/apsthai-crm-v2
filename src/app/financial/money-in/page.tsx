@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { btnSmall } from "@/components/buttons";
 import { AppShell } from "@/components/app-shell";
 import { DeleteButton } from "@/components/delete-button";
 import { Flash } from "@/components/flash";
@@ -151,15 +152,15 @@ export default async function MoneyInPage({ searchParams }: { searchParams: Prom
 
       <div className="flex flex-wrap items-start gap-5">
         <section className="min-w-0 flex-[999_1_600px] rounded-xl border border-slate-200 bg-white">
-          <div className="overflow-x-auto">
+          <div className="relative overflow-x-auto">
             <table className="w-full border-collapse text-sm sm:min-w-[640px]">
               <thead><tr><th className={th}>Receipt</th><th className={`${th} hidden sm:table-cell`}>Payer</th><th className={th}>For</th><th className={`${th} text-right`}>Incl. VAT</th><th className={`${th} hidden sm:table-cell`} /></tr></thead>
               <tbody>
                 {receipts.map((r) => {
                   const buttons = admin && (
                     <span className="inline-flex flex-wrap items-center gap-1.5 sm:justify-end">
-                      <Link href={`${here}&edit=${r.id}#form`} data-edit aria-label={`Edit ${r.receipt_no}`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy">Edit</Link>
-                      {locked.has(r.id) ? <span className="text-xs text-slate-500">Round checked</span> : r.parts.some((p) => p.activity?.closed_month) ? <span className="text-xs text-slate-500">Activity closed</span> : <DeleteButton action={deleteReceipt} fields={{ id: r.id, m: month.slice(0, 7) }} question="Delete this?" />}
+                      <Link href={`${here}&edit=${r.id}#form`} data-edit aria-label={`Edit ${r.receipt_no}`} className={btnSmall}>Edit</Link>
+                      {locked.has(r.id) ? <span className="text-xs text-slate-500">Locked: round checked</span> : r.parts.some((p) => p.activity?.closed_month) ? <span className="text-xs text-slate-500">Locked: activity closed</span> : <DeleteButton small action={deleteReceipt} fields={{ id: r.id, m: month.slice(0, 7) }} question="Delete this?" />}
                     </span>
                   );
                   return (

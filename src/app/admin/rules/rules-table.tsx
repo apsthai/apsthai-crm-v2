@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import { btn, btnSmall, formEnd } from "@/components/buttons";
 import { MonthPick } from "@/components/date-pick";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
@@ -12,7 +13,7 @@ export type RuleRow = { id: string; category_id: string; revenue_type: string; m
   team_id: string | null; count_when: string; count_stage_id: string | null; cycle: string; effective_intake: string; canDelete?: boolean };
 type Opt = { id: string; name_en: string };
 const REV: Record<string, string> = { commission: "Commission", service_fee: "Service fee", bonus: "Bonus" };
-const CYCLE: Record<string, string> = { next_month: "Next month", same_month: "Same month", quarterly: "Every quarter" };
+const CYCLE: Record<string, string> = { next_month: "Next month", same_month: "Same month", quarterly: "Every 3 months" };
 
 export function RulesTable({ rules, categories, teams, stages, thisYear }:
   { rules: RuleRow[]; categories: (Opt & { active: boolean })[]; teams: { id: string; name: string }[]; stages: (Opt & { category_id: string })[]; thisYear: number }) {
@@ -20,7 +21,7 @@ export function RulesTable({ rules, categories, teams, stages, thisYear }:
   const [showOld, setShowOld] = useState(false);
   const teamName = (id: string | null) => teams.find((t) => t.id === id)?.name ?? "";
   const stageName = (id: string | null) => stages.find((t) => t.id === id)?.name_en ?? "";
-  const gets = (r: RuleRow) => r.method === "percent" ? `${Number(r.value)}% of money in before VAT`
+  const gets = (r: RuleRow) => r.method === "percent" ? `${Number(r.value)}% of money in without VAT`
     : r.method === "fixed_per_case" ? `฿${Number(r.value).toLocaleString("en-US")} per case` : "Admin enters it";
   const who = (r: RuleRow) => r.recipient === "team" ? `Team ${teamName(r.team_id)}` : "Staff on the case";
   const when = (r: RuleRow) => r.count_when === "payment" ? "When money comes in" : `When ${stageName(r.count_stage_id)} is done`;
@@ -39,7 +40,7 @@ export function RulesTable({ rules, categories, teams, stages, thisYear }:
           <input type="checkbox" checked={showOld} onChange={(e) => setShowOld(e.target.checked)} className="size-4 accent-navy" /> Show older rates
         </label>
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[900px] border-collapse text-sm">
           <thead>
             <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
@@ -102,7 +103,7 @@ export function RulesTable({ rules, categories, teams, stages, thisYear }:
 
 function NewBtn({ open, onClick }: { open: boolean; onClick: () => void }) {
   return <button type="button" data-edit onClick={onClick} aria-expanded={open}
-    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy">{open ? "Close" : "New rate"}</button>;
+    className={btnSmall}>{open ? "Close" : "New rate"}</button>;
 }
 
 function NewRule({ category, current, teams, stages, thisYear, onClose }:
@@ -123,7 +124,7 @@ function NewRule({ category, current, teams, stages, thisYear, onClose }:
         </Field>
         <Field label="How">
           <select name="method" value={method} onChange={(e) => setMethod(e.target.value)} className={inputCls}>
-            <option value="percent">% of money in before VAT</option><option value="fixed_per_case">Fixed amount per case</option><option value="manual">Admin enters it</option>
+            <option value="percent">% of money in without VAT</option><option value="fixed_per_case">Fixed amount per case</option><option value="manual">Admin enters it</option>
           </select>
         </Field>
         <Field label={method === "percent" ? "Rate (%)" : "Amount (THB)"}>
@@ -164,9 +165,9 @@ function NewRule({ category, current, teams, stages, thisYear, onClose }:
       <p className="text-[13px] text-slate-500">
         {current && /^\d{4}-\d{2}$/.test(intake) ? `Cases with intake before ${fmtMonth(`${intake}-01`)} keep the current rule. Cases from ${fmtMonth(`${intake}-01`)} use this one.` : "Choose the intake the new rate starts from."}
       </p>
-      <div className="flex gap-2">
+      <div className={formEnd}>
+        <button type="button" onClick={onClose} className={btn}>Cancel</button>
         <Submit>Save new rate</Submit>
-        <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-600">Cancel</button>
       </div>
     </form>
   );

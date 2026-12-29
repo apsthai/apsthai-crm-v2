@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { btn, btnSmall, formEnd } from "@/components/buttons";
 import { AppShell, Card } from "@/components/app-shell";
 import { Field, inputCls } from "@/components/fields";
 import { Flash } from "@/components/flash";
@@ -264,23 +265,19 @@ export default async function CasePage({ params, searchParams }: {
               <Field label="Why was the case lost? (required)">
                 <textarea name="reason" required rows={3} className={inputCls} placeholder="e.g. Chose another agent, budget, did not get a place" />
               </Field>
-              <Submit variant="danger">Close as lost</Submit>
+              <div className={formEnd}><Submit variant="danger">Yes, close as lost</Submit></div>
             </form>
                   </details>
                 )}
-                {isAdmin && kase.overall_status === "success" && <div className="px-1 py-1"><UndoButton caseId={id} back={`/cases/${id}`} /></div>}
+                {isAdmin && kase.overall_status === "success" && <UndoButton caseId={id} back={`/cases/${id}`} look={`${menuItem} text-left text-brand-red`} />}
                 {isAdmin && kase.overall_status === "fail" && (
                   <form action={reopenCase} className="px-1 py-1"><input type="hidden" name="case_id" value={id} /><Submit variant="ghost">Reopen case</Submit></form>
                 )}
                 {isAdmin && kase.overall_status !== "success" && (
-                  <details><summary className={`${menuItem} text-brand-red`}>Delete case (Admin)</summary>
-                    <form action={deleteCase} className="flex flex-col gap-2.5 px-1 pt-2 pb-1 text-sm">
-              <input type="hidden" name="case_id" value={id} />
-              <p className="text-slate-700">Delete this case for good? Its schools, stages, tasks and feedback are deleted too, and this cannot be undone.{(otherCases.data ?? []).length === 0 ? ` ${kase.student.codename} has no other case, so the student is deleted as well.` : ""}</p>
-              <p className="text-[13px] text-slate-500">Use this only for a case made by mistake. For a real case that did not go ahead, use Close as lost.</p>
-              <Submit variant="danger">Delete case</Submit>
-            </form>
-                  </details>
+                  <DeleteButton action={deleteCase} fields={{ case_id: id }} label="Delete case (Admin)" look={`${menuItem} text-left text-brand-red`} question={<>
+                    <span className="block text-slate-700">Delete this case for good? Its schools, stages, tasks and feedback are deleted too, and this cannot be undone.{(otherCases.data ?? []).length === 0 ? ` ${kase.student.codename} has no other case, so the student is deleted as well.` : ""}</span>
+                    <span className="mt-1.5 block">Use this only for a case made by mistake. For a real case that did not go ahead, use Close as lost.</span>
+                  </>} />
                 )}
               </div>
             </details>
@@ -333,7 +330,7 @@ export default async function CasePage({ params, searchParams }: {
             <div className="md:hidden">
               <Card title="Latest note">
                 {noteRows[0] ? <><p className="text-sm break-words whitespace-pre-wrap">{noteRows[0].body}</p><p className="mt-1 text-[13px] text-slate-500">{fmtDate(noteRows[0].talked_on)} · {who.get(noteRows[0].created_by ?? "") ?? "Someone"}</p></> : <p className="text-sm text-slate-400">No notes yet.</p>}
-                <button type="button" data-go="notes" className="mt-3 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy">Add or edit notes</button>
+                <button type="button" data-go="notes" className={`${btn} mt-3`}>Add or edit notes</button>
               </Card>
             </div>
           )}
@@ -394,27 +391,27 @@ export default async function CasePage({ params, searchParams }: {
                         ))}
                       {canEdit && (
                         <details className="mt-2 text-[13px]">
-                          <summary className="cursor-pointer text-navy">Edit programme and fee</summary>
+                          <summary className={btnSmall}>Edit programme and fee</summary>
                           <form action={updateApplication} className="mt-2 flex flex-wrap items-end gap-2">
                             <input type="hidden" name="case_id" value={id} />
                             <input type="hidden" name="application_id" value={a.id} />
                             <Field label="Programme" className="flex-[2_1_180px]"><input name="programme" defaultValue={a.programme ?? ""} className={inputCls} /></Field>
                             <Field label="Fee the commission is based on" className="flex-[1_1_140px]"><input name="fee" inputMode="decimal" defaultValue={a.commissionable_fee ?? ""} className={inputCls} /></Field>
                             <Field label="Currency"><select name="currency" defaultValue={a.currency} className={inputCls}>{CURRENCIES.map((x) => <option key={x}>{x}</option>)}</select></Field>
-                            <Submit variant="ghost">Save</Submit>
+                            <Submit>Save changes</Submit>
                           </form>
                         </details>
                       )}
                       {canEdit && a.result === "in_progress" && !usedApps.has(a.id) && (
                         <div className="mt-2">
-                          <DeleteButton action={deleteApplication} fields={{ case_id: id, application_id: a.id }} label="Remove school" small
+                          <DeleteButton action={deleteApplication} fields={{ case_id: id, application_id: a.id }} label="Remove school" confirm="Yes, remove" small
                             question={`Remove ${appName(a)} from this case?`} />
                         </div>
                       )}
                       {fbs[0] && <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-[13px] text-slate-600">{fmtDate(fbs[0].date)} · {fbs[0].feedback}{fbs[0].action ? ` · Next: ${fbs[0].action}` : ""}</div>}
                       {(fbs.length > 1 || canEdit) && (
                         <details className="mt-2 text-[13px]">
-                          <summary className="cursor-pointer text-navy">{fbs.length > 1 ? `All feedback (${fbs.length})` : "Add feedback"}</summary>
+                          <summary className={btnSmall}>{fbs.length > 1 ? `All feedback (${fbs.length})` : "+ Add feedback"}</summary>
                           <div className="mt-2 flex flex-col gap-1.5">
                             {fbs.slice(1).map((f) => <div key={f.id} className="text-slate-600">{fmtDate(f.date)} · {f.feedback}{f.action ? ` · Next: ${f.action}` : ""}</div>)}
                             {canEdit && (
@@ -424,7 +421,7 @@ export default async function CasePage({ params, searchParams }: {
                                 <input name="feedback" placeholder="What the school said" aria-label="Feedback" className={`${inputCls} flex-[2_1_220px] !w-auto`} />
                                 <input name="action" placeholder="Next step (optional)" aria-label="Next step" className={`${inputCls} flex-[1_1_160px] !w-auto`} />
                                 <DatePick name="date" defaultValue={today} />
-                                <Submit variant="ghost">Add</Submit>
+                                <Submit>Add feedback</Submit>
                               </form>
                             )}
                           </div>
@@ -435,7 +432,7 @@ export default async function CasePage({ params, searchParams }: {
                 })}
                 {canEdit && (
                   <details className="text-sm">
-                    <summary className="inline-block cursor-pointer rounded-lg border border-slate-300 px-3 py-2 font-medium text-navy hover:border-navy">+ Add school</summary>
+                    <summary className={btn}>+ Add school</summary>
                     <AddSchool caseId={id} currencies={CURRENCIES} ukOnly={/\bUK\b/.test(kase.category.name_en)} schools={((products.data ?? []) as unknown as { id: string; school: { name: string; type: string; default_currency: string | null } | null; partner: { name: string } | null }[])
                       .filter((p) => p.school?.type !== "in_house")
                       .map((p) => ({ id: p.id, name: p.school?.name ?? p.partner?.name ?? "?", currency: p.school?.default_currency ?? null }))
@@ -484,18 +481,18 @@ export default async function CasePage({ params, searchParams }: {
             )}
             {canEditStudent && (
               <details className="mt-2 text-sm">
-                <summary className="cursor-pointer text-navy">{kase.student.pdpa_consent_date ? "Edit PDPA consent" : "Record consent"}</summary>
+                <summary className={btnSmall}>{kase.student.pdpa_consent_date ? "Edit PDPA consent" : "Record consent"}</summary>
                 <form action={savePdpa} className="mt-3 flex flex-col gap-2.5">
                   <input type="hidden" name="case_id" value={id} />
                   <input type="hidden" name="student_id" value={kase.student.id} />
                   <PdpaFields today={today} date={kase.student.pdpa_consent_date} by={kase.student.pdpa_consent_by} location={kase.student.pdpa_consent_location} />
-                  <Submit>Save consent</Submit>
+                  <div className={formEnd}><Submit>{kase.student.pdpa_consent_date ? "Save changes" : "Save consent"}</Submit></div>
                 </form>
               </details>
             )}
             {canEditStudent && (
               <details className="mt-2 text-sm">
-                <summary className="cursor-pointer text-navy">Edit student</summary>
+                <summary className={btnSmall}>Edit student</summary>
                 <form action={updateStudent} className="mt-3 flex flex-col gap-2.5">
                   <input type="hidden" name="case_id" value={id} />
                   <input type="hidden" name="student_id" value={kase.student.id} />
@@ -512,7 +509,7 @@ export default async function CasePage({ params, searchParams }: {
                   <EducationFields schoolNames={eduLook.schoolNames} levels={eduLook.levels} listId="edit-school-names"
                     defaultSchool={edu0?.academic_year === academicYear() ? edu0?.school?.name ?? "" : ""}
                     defaultLevel={edu0?.academic_year === academicYear() ? edu0?.level_id ?? "" : ""} />
-                  <Submit>Save</Submit>
+                  <div className={formEnd}><Submit>Save changes</Submit></div>
                 </form>
               </details>
             )}
@@ -538,20 +535,20 @@ export default async function CasePage({ params, searchParams }: {
             ))}
             {canEdit && single && (
               <details className="mt-2 text-sm">
-                <summary className="cursor-pointer text-navy">Edit programme</summary>
+                <summary className={btnSmall}>Edit programme</summary>
                 <form action={updateApplication} className="mt-3 flex flex-col gap-2.5">
                   <input type="hidden" name="case_id" value={id} />
                   <input type="hidden" name="application_id" value={single.id} />
                   <input type="hidden" name="fee" value={single.commissionable_fee ?? ""} />
                   <input type="hidden" name="currency" value={single.currency} />
                   <Field label="Programme"><input name="programme" defaultValue={single.programme ?? ""} className={inputCls} /></Field>
-                  <Submit>Save</Submit>
+                  <div className={formEnd}><Submit>Save changes</Submit></div>
                 </form>
               </details>
             )}
             {canEdit && (
               <details id="edit-case" key={[kase.intake, kase.lead_channel_id, kase.applicant, kase.applicant_name, kase.referred_by, kase.sub_agent_id, kase.sub_agent_pct].join("|")} className="mt-2 scroll-mt-20 text-sm">
-                <summary className="cursor-pointer text-navy">Edit case</summary>
+                <summary className={btnSmall}>Edit case</summary>
                 <form action={updateCase} className="mt-3 flex flex-col gap-2.5">
                   <input type="hidden" name="case_id" value={id} />
                   <div className="flex flex-col gap-1"><span className="text-[13px] font-medium text-slate-600">Intake</span><MonthPick name="intake" label="Intake" defaultValue={kase.intake.slice(0, 7)} around={Number(today.slice(0, 4))} /></div>
@@ -570,7 +567,7 @@ export default async function CasePage({ params, searchParams }: {
                     <SubAgentFields partners={(partners.data ?? []) as { id: string; name: string; default_share_pct: number | null }[]}
                       defaultId={kase.sub_agent_id} defaultPct={kase.sub_agent_pct} />
                   )}
-                  <Submit>Save</Submit>
+                  <div className={formEnd}><Submit>Save changes</Submit></div>
                 </form>
               </details>
             )}
@@ -580,11 +577,10 @@ export default async function CasePage({ params, searchParams }: {
             {linkRows.map((l) => (
               <div key={l.id} className={`flex items-center justify-between gap-2 border-b border-slate-100 py-2 text-sm last:border-0 ${l.end_date ? "text-slate-400" : ""}`}>
                 <span>{who.get(l.staff_id)}</span>
-                <span className="flex items-center gap-2 text-[13px] text-slate-500">
+                <span className="flex flex-wrap items-center justify-end gap-2 text-[13px] text-slate-500">
                   {l.end_date ? `${fmtDate(l.start_date)} to ${fmtDate(l.end_date)}` : `since ${fmtDate(l.start_date)}`}
                   {isAdmin && !l.end_date && (
-                    <form action={endStaff}><input type="hidden" name="case_id" value={id} /><input type="hidden" name="link_id" value={l.id} />
-                      <button className="text-brand-red hover:underline">Remove</button></form>
+                    <DeleteButton small action={endStaff} fields={{ case_id: id, link_id: l.id }} label="Remove" confirm="Yes, remove" question={`Take ${who.get(l.staff_id)} off this case?`} />
                   )}
                 </span>
               </div>
@@ -596,7 +592,7 @@ export default async function CasePage({ params, searchParams }: {
                   <option value="" disabled>Add a person</option>
                   {handlers.map((h) => <option key={h.id} value={h.id}>{h.codename}</option>)}
                 </select>
-                <Submit variant="ghost">Add</Submit>
+                <Submit variant="ghost" className="self-center">Add person</Submit>
               </form>
             )}
           </Card>

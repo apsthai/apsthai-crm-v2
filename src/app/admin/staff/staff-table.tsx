@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { btn, btnMain, btnSmall, formEnd } from "@/components/buttons";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
 import { fmtDate } from "@/lib/dates";
@@ -50,7 +51,7 @@ export function StaffTable({ rows: all, cycle, cycles, meId, today, edit }:
         </div>
       </div>
       <form id="kpi-form" action={saveKpi}><input type="hidden" name="cycle" value={cycle} /></form>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[960px] border-collapse text-sm">
           <thead>
             <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
@@ -86,8 +87,8 @@ export function StaffTable({ rows: all, cycle, cycles, meId, today, edit }:
                     {r.leaving.leaving_date ? <span className="rounded-full bg-navy-50 px-2 py-0.5 text-xs font-semibold text-navy">{fmtDate(r.leaving.leaving_date)}</span> : "-"}
                   </td>
                   <td className="border-b border-slate-100 px-4 py-2.5 text-right">
-                    <button type="button" onClick={() => setEditing(open ? null : r.id)} aria-expanded={open}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy">{open ? "Close" : "Edit"}</button>
+                    <button type="button" data-edit onClick={() => setEditing(open ? null : r.id)} aria-expanded={open}
+                      className={btnSmall}>{open ? "Close" : "Edit"}</button>
                   </td>
                 </tr>,
                 open && (
@@ -116,9 +117,9 @@ export function StaffTable({ rows: all, cycle, cycles, meId, today, edit }:
                               <option value="staff">Staff</option><option value="viewer">Viewer (view only)</option><option value="admin">Admin</option>
                             </select>
                           </Field>
-                          <div className="flex gap-2 sm:col-span-3">
-                            <Submit>Save</Submit>
-                            <button type="button" onClick={() => setEditing(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-600">Cancel</button>
+                          <div className={`${formEnd} sm:col-span-3`}>
+                            <button type="button" onClick={() => setEditing(null)} className={btn}>Cancel</button>
+                            <Submit>Save changes</Submit>
                           </div>
                         </form>
                         <div className="flex flex-[1_1_220px] flex-col gap-2 border-slate-200 sm:border-l sm:pl-6">
@@ -144,7 +145,7 @@ export function StaffTable({ rows: all, cycle, cycles, meId, today, edit }:
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5">
         <span className="text-[13px] text-slate-500">Changes to nickname, company and type are saved with Edit. KPI numbers are saved here.</span>
-        <button type="submit" form="kpi-form" className="rounded-lg bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy-dark">Save KPI</button>
+        <button type="submit" data-edit form="kpi-form" className={btnMain}>Save KPI</button>
       </div>
     </section>
   );

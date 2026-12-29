@@ -21,10 +21,10 @@ async function admin() {
   return ctx.supabase;
 }
 
-function back(path: string, error?: { message: string } | string | null): never {
+function back(path: string, error?: { message: string } | string | null, ok = "1"): never {
   revalidatePath("/", "layout");
   const msg = typeof error === "string" ? error : error?.message;
-  redirect(`${path}${path.includes("?") ? "&" : "?"}${msg ? `err=${encodeURIComponent(msg)}` : "ok=1"}`);
+  redirect(`${path}${path.includes("?") ? "&" : "?"}${msg ? `err=${encodeURIComponent(msg)}` : `ok=${ok}`}`);
 }
 
 // ---------- To collect
@@ -68,13 +68,13 @@ export async function deleteReceivable(fd: FormData) {
   if (error) return back("/financial", error.message.includes("foreign key")
     ? "This amount was on an invoice before, so use Not collecting instead" : error.message);
   if (!data?.length) return back("/financial", "Only an amount added by hand and not billed yet can be deleted");
-  back("/financial");
+  back("/financial", null, "deleted");
 }
 
 export async function dropReceivable(fd: FormData) {
   const sb = await admin();
   const { error } = await sb.from("receivables").update({ status: "cancelled" }).eq("id", s(fd, "id")!).eq("status", "expected");
-  back("/financial", error);
+  back("/financial", error, "removed");
 }
 
 // ---------- Invoices
@@ -152,7 +152,7 @@ export async function cancelInvoice(fd: FormData) {
   const sb = await admin();
   const id = s(fd, "id")!;
   const { error } = await sb.from("invoices").update({ status: "cancelled" }).eq("id", id);
-  back(`/financial/invoices/${id}`, error);
+  back(`/financial/invoices/${id}`, error, "cancelled");
 }
 
 export async function deleteDraft(fd: FormData) {
@@ -162,7 +162,7 @@ export async function deleteDraft(fd: FormData) {
   if (l.error) return back(`/financial/invoices/${id}`, l.error);
   const { error } = await sb.from("invoices").delete().eq("id", id).eq("status", "draft");
   if (error) return back(`/financial/invoices/${id}`, error);
-  back("/financial/invoices");
+  back("/financial/invoices", null, "deleted");
 }
 
 // ---------- Money in
@@ -171,7 +171,7 @@ export async function deletePayment(fd: FormData) {
   const sb = await admin();
   const id = s(fd, "invoice_id")!;
   const { error } = await sb.rpc("delete_payment", { p_payment_id: s(fd, "payment_id")! });
-  back(`/financial/invoices/${id}`, error);
+  back(`/financial/invoices/${id}`, error, "deleted");
 }
 
 // ---------- Payouts
@@ -220,7 +220,7 @@ export async function saveCorrection(_: string | null, fd: FormData): Promise<st
 export async function deleteCorrection(fd: FormData) {
   const sb = await admin();
   const { error } = await sb.rpc("delete_correction", { p_id: s(fd, "id") });
-  back(`/financial/payouts?m=${s(fd, "month")}`, error);
+  back(`/financial/payouts?m=${s(fd, "month")}`, error, "deleted");
 }
 
 // ---------- Settings

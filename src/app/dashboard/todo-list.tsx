@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
+import { btn, btnMain, btnSmall } from "@/components/buttons";
 import { inputCls } from "@/components/fields";
 import { accept, type Kind, nextStep, tick } from "./actions";
 
@@ -9,7 +10,7 @@ export type Todo = {
   key: string; kind: Kind; id: string; title: string; sub: string; href: string; due: string; late: boolean;
   caseId: string | null; student: string | null; fresh?: boolean; // fresh: sent to you and not accepted yet
 };
-const btn = "flex min-h-10 flex-1 items-center justify-center rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium whitespace-nowrap text-navy hover:border-navy disabled:opacity-50 sm:flex-none";
+const wide = "flex-1 whitespace-nowrap sm:flex-none";
 type Row = { item: Todo; step: "ask" | "done"; next?: string; when?: string };
 
 // Every line has buttons with words, no tick box (owner, 29 Dec 2026). Work that was just sent is accepted first.
@@ -42,10 +43,10 @@ export function TodoList({ items, days, empty }: { items: Todo[]; days: { label:
                 <span className={`flex-none text-right text-[13px] ${t.late ? "font-semibold text-brand-red" : "text-slate-500"}`}>{t.due}</span>
                 <span className="flex w-full gap-2 pb-2 sm:w-auto sm:py-1.5">
                   {t.fresh
-                    ? <button type="button" disabled={busy} onClick={() => run(() => accept(t.id), () => {})} className="min-h-10 flex-1 rounded-lg bg-navy px-4 text-sm font-medium text-white hover:bg-navy-dark disabled:opacity-50 sm:flex-none">Accept</button>
+                    ? <button type="button" disabled={busy} onClick={() => run(() => accept(t.id), () => {})} className={`${btnMain} ${wide}`}>Accept</button>
                     : <button type="button" disabled={busy} aria-label={`Mark as done: ${t.title}`}
-                        onClick={() => run(() => tick(t.kind, t.id, true), () => put(t.key, { item: t, step: t.kind === "task" && t.caseId ? "ask" : "done" }))} className={btn}>Mark as done</button>}
-                  <Link href={t.href} aria-label={`Open: ${t.title}`} className={btn}>Open</Link>
+                        onClick={() => run(() => tick(t.kind, t.id, true), () => put(t.key, { item: t, step: t.kind === "task" && t.caseId ? "ask" : "done" }))} className={`${btn} ${wide}`}>Mark as done</button>}
+                  <Link href={t.href} aria-label={`Open: ${t.title}`} className={`${btn} ${wide}`}>Open</Link>
                 </span>
               </div>
             ) : r.step === "ask" ? <Ask t={t} days={days} busy={busy} undo={undo}
@@ -55,8 +56,8 @@ export function TodoList({ items, days, empty }: { items: Todo[]; days: { label:
                 <span aria-hidden="true" className="flex size-[22px] flex-none items-center justify-center rounded-md bg-navy text-xs text-white">✓</span>
                 <span className="min-w-0 flex-1">{r.next ? `Next: ${r.next} · ${r.when!.toLowerCase()}` : `Done: ${t.title}`}
                   <span className="block text-[13px] text-slate-500">{t.student}</span></span>
-                {!r.next && <button type="button" disabled={busy} onClick={undo} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy">Undo</button>}
-                <Link href={t.href} aria-label={`Open: ${t.title}`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy">Open</Link>
+                {!r.next && <button type="button" disabled={busy} onClick={undo} className={btnSmall}>Undo</button>}
+                <Link href={t.href} aria-label={`Open: ${t.title}`} className={btnSmall}>Open</Link>
               </div>
             )}
           </li>
@@ -69,7 +70,7 @@ export function TodoList({ items, days, empty }: { items: Todo[]; days: { label:
 function Ask({ t, days, busy, save, skip, undo }: { t: Todo; days: { label: string; date: string }[]; busy: boolean; save: (title: string, d: { label: string; date: string }) => void; skip: () => void; undo: () => void }) {
   const [title, setTitle] = useState("");
   const [day, setDay] = useState(1);
-  const ghost = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy hover:border-navy disabled:opacity-50";
+  const ghost = btn;
   return (
     <form className="my-2 flex flex-col gap-2.5 rounded-lg bg-navy-50 p-3" onSubmit={(e) => { e.preventDefault(); if (title.trim()) save(title.trim(), days[day]); }}>
       <p className="text-sm font-medium">Done. What is next for {t.student}?</p>
@@ -81,7 +82,7 @@ function Ask({ t, days, busy, save, skip, undo }: { t: Todo; days: { label: stri
         ))}
       </div>
       <div className="flex flex-wrap gap-2">
-        <button type="submit" disabled={busy || !title.trim()} className="rounded-lg bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy-dark disabled:opacity-50">Save next step</button>
+        <button type="submit" disabled={busy || !title.trim()} className={btnMain}>Save next step</button>
         <button type="button" disabled={busy} onClick={skip} className={ghost}>No next step</button>
         <button type="button" disabled={busy} onClick={undo} className={ghost}>Undo</button>
       </div>

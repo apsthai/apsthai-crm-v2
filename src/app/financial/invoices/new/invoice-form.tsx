@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useState } from "react";
+import { btn } from "@/components/buttons";
 import { DatePick } from "@/components/date-pick";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
@@ -66,7 +67,7 @@ export function InvoiceForm({ start, others, payers, suggested, schoolName, toda
           </div>
           <Field label="Payer">
             <select value={payerId} onChange={(e) => pickPayer(e.target.value)} className={inputCls}>
-              <option value="">+ New payer</option>
+              <option value="">+ Add payer</option>
               {payers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </Field>
@@ -123,7 +124,7 @@ export function InvoiceForm({ start, others, payers, suggested, schoolName, toda
                   <input value={l.amount} onChange={(e) => setLine(i, { amount: e.target.value })} inputMode="decimal" className={`${inputCls} text-right`} />
                 </Field>
                 <button type="button" disabled={lines.length === 1} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}
-                  className="self-end rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-600 hover:border-brand-red hover:text-brand-red disabled:opacity-40">Remove</button>
+                  className={`${btn} self-end`}>Remove</button>
                 <div className="text-xs text-slate-500 sm:col-span-3">
                   From case: <Link href={`/cases/${r.caseId}`} className="text-navy hover:underline" target="_blank">{r.student}</Link> · {r.service} · worked out {r.how}
                   {toNum(l.amount) !== r.amount && <> · was {n2(r.amount)}</>}
@@ -158,8 +159,8 @@ export function InvoiceForm({ start, others, payers, suggested, schoolName, toda
           <div className="flex justify-between border-t border-slate-200 pt-3 text-base font-semibold"><span>TOTAL ({currency})</span><span>{n2(total)}</span></div>
         )}
         {state.error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-brand-red">{state.error}</p>}
-        <Submit name="issue" value="1">Issue invoice</Submit>
         <Submit name="issue" value="0" variant="ghost">Save as draft</Submit>
+        <Submit name="issue" value="1">Issue invoice</Submit>
         <p className="text-xs text-slate-500">After it is issued the lines are locked. To change it, cancel the invoice and make a new one; the number is not reused.</p>
       </aside>
     </form>

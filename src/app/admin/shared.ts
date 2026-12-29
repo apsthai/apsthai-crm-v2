@@ -19,10 +19,10 @@ export async function adminDb() {
   return ctx.supabase;
 }
 
-export function back(path: string, error?: { message: string } | string | null): never {
+export function back(path: string, error?: { message: string } | string | null, ok = "1"): never {
   revalidatePath("/", "layout");
   const msg = typeof error === "string" ? error : error?.message;
-  redirect(`${path}${path.includes("?") ? "&" : "?"}${msg ? `err=${encodeURIComponent(msg)}` : "ok=1"}`);
+  redirect(`${path}${path.includes("?") ? "&" : "?"}${msg ? `err=${encodeURIComponent(msg)}` : `ok=${ok}`}`);
 }
 
 // A delete the database refused because another record points to it.

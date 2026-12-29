@@ -44,9 +44,9 @@ export function FlightDeck({ fd, cy, current }: { fd: FD; cy: CycleData[]; curre
     { on: l.approvals > 0, tone: red, text: `${l.approvals} ${l.approvals === 1 ? "success" : "successes"} waiting for approval`, href: "/approvals", ok: "Nothing waiting for approval" },
     { on: l.overdue > 0, tone: red, text: `${l.overdue} ${l.overdue === 1 ? "invoice" : "invoices"} unpaid over 30 days`, href: "/financial/invoices", ok: "No invoice unpaid over 30 days" },
     { on: l.veryLate > 0, tone: red, text: `${l.veryLate} ${l.veryLate === 1 ? "task" : "tasks"} more than a week late`, href: "/reminders", ok: "No task more than a week late" },
-    { on: l.noTask > 0, tone: amber, text: `${l.noTask} active ${l.noTask === 1 ? "case" : "cases"} with no open task`, href: "/reminders", ok: "Every active case has a next task" },
+    { on: l.noTask > 0, tone: amber, text: `${l.noTask} active ${l.noTask === 1 ? "case" : "cases"} with no next step`, href: "/reminders", ok: "Every active case has a next step" },
     { on: l.quiet.length > 0, tone: amber, text: `No new case this week: ${l.quiet.join(", ")}`, ok: "Everyone with a KPI has a new case this week" },
-    { on: l.stale > 0, tone: amber, text: `${l.stale} active ${l.stale === 1 ? "case" : "cases"} untouched for 14 days`, href: "/reminders", ok: "No case untouched for 14 days" },
+    { on: l.stale > 0, tone: amber, text: `${l.stale} active ${l.stale === 1 ? "case" : "cases"} with no update for 14 days`, href: "/reminders", ok: "Every active case had an update in the last 14 days" },
     { on: l.noConsent > 0, tone: amber, text: `${l.noConsent} active ${l.noConsent === 1 ? "case" : "cases"} without PDPA consent`, href: "/cases?consent=no", ok: "Every active case has PDPA consent" },
     { on: l.billSoon > 0, tone: amber, text: `${l.billSoon} ${l.billSoon === 1 ? "amount" : "amounts"} to bill in the next 7 days`, href: "/financial", ok: "Nothing to bill this week" },
   ];
@@ -142,7 +142,7 @@ function CycleCard({ c, current }: { c: CycleData; current: boolean }) {
         Revenue of the cycle <b>{fmtTHB(c.revenue)}</b>{c.revenueTarget ? <> of <b>{fmtTHB(c.revenueTarget)}</b> · {Math.round(c.revenuePct)}%</> : null}
         <Chip pace={c.revenuePace} />
       </span>}>
-      <div className="-mx-5 overflow-x-auto">
+      <div className="-mx-5 relative overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-sm">
           <thead><tr className="text-left">
             <th className={`${th} pl-5`}>Service</th><th className={`${th} text-right`}>Target</th><th className={`${th} text-right`}>Now</th>
@@ -179,7 +179,7 @@ function TeamCard({ c, current }: { c: CycleData; current: boolean }) {
     <Card title={current ? "4. Team against KPI" : `4. Team against KPI, ${short(c)}`}
       sub={`Points by intake · ${c.frac > 0 && c.frac < 1 ? `red line = ${Math.round(mark)}% of KPI` : c.frac <= 0 ? "cycle not started" : "cycle ended"}`}
       className="flex-[2_1_640px]">
-      <div className="-mx-5 overflow-x-auto">
+      <div className="-mx-5 relative overflow-x-auto">
         <table className="w-full min-w-[620px] border-collapse text-sm">
           <thead><tr className="text-left">
             <th className={`${th} pl-5`}>Staff</th><th className={`${th} text-right`}>Points / KPI</th><th className={th}>Progress</th><th className={th}>Pace</th>
@@ -226,7 +226,7 @@ function CompareCycles({ a, b }: { a: CycleData; b: CycleData }) {
   const head = (c: CycleData) => <>{short(c)}<div className="font-normal normal-case">{c.frac <= 0 ? "not started" : c.frac >= 1 ? "ended" : `${Math.round(c.frac * 100)}% gone`}</div></>;
   return (
     <Card title={`1. Compare ${a.cycle.label} with ${b.cycle.label}`} sub="Each cycle counts the cases whose intake falls in it. Change = right minus left.">
-      <div className="-mx-5 overflow-x-auto">
+      <div className="-mx-5 relative overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-sm">
           <thead>
             <tr className="text-left">
@@ -262,7 +262,7 @@ function CompareCycles({ a, b }: { a: CycleData; b: CycleData }) {
           </tbody>
         </table>
       </div>
-      <div className="-mx-5 mt-4 overflow-x-auto">
+      <div className="-mx-5 mt-4 relative overflow-x-auto">
         <table className="w-full min-w-[620px] border-collapse text-sm">
           <thead><tr className="text-left">
             <th className={`${th} pl-5`}>Money (THB, incl. VAT)</th><th className={`${th} text-right`}>{short(a)}</th><th className={`${th} text-right`}>{short(b)}</th><th className={`${th} pr-5 text-right`}>Change</th>
@@ -296,7 +296,7 @@ function CompareTeam({ a, b }: { a: CycleData; b: CycleData }) {
   const cell = (s?: CycleData["team"][number]) => s ? <>{fmtPoints(s.points)} / {s.kpi !== null ? fmtPoints(s.kpi) : "–"}</> : <span className="text-slate-400">–</span>;
   return (
     <Card title="4. Team against KPI, compared" sub="Points / KPI by intake" className="flex-[2_1_640px]">
-      <div className="-mx-5 overflow-x-auto">
+      <div className="-mx-5 relative overflow-x-auto">
         <table className="w-full min-w-[520px] border-collapse text-sm">
           <thead><tr className="text-left">
             <th className={`${th} pl-5`}>Staff</th><th className={`${th} text-right`}>{short(a)}</th><th className={`${th} text-right`}>{short(b)}</th><th className={`${th} pr-5 text-right`}>Change in points</th>

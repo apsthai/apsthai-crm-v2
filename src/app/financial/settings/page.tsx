@@ -66,7 +66,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
             {input("bank_name_th", "ธนาคาร")}
             {input("bank_branch_th", "สาขา")}
           </div>
-          <div className="flex justify-end"><Submit>Save</Submit></div>
+          <div className="flex justify-end"><Submit>Save changes</Submit></div>
         </section>
       </form>
     </AppShell>
