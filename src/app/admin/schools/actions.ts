@@ -77,7 +77,7 @@ export async function deleteSchoolService(productId: string, fd: FormData) {
   const { count } = await sb.from("applications").select("id", { count: "exact", head: true }).eq("product_id", productId);
   if (count) return back(`/admin/schools?open=${schoolId}`, "Students applied to this, so it cannot be deleted");
   const { error } = await sb.from("products").delete().eq("id", productId).eq("school_id", schoolId);
-  back(`/admin/schools?open=${schoolId}`, inUse(error, "This service"));
+  back(`/admin/schools?open=${schoolId}`, inUse(error, "This service"), "removed");
 }
 
 // Only for a school nothing uses: no student applied, no one studies there, no invoice or payer.
@@ -97,5 +97,5 @@ export async function deleteSchool(fd: FormData) {
     if (p.error) return back(`/admin/schools?open=${id}`, inUse(p.error, "This school"));
   }
   const { error } = await sb.from("schools").delete().eq("id", id);
-  back(error ? `/admin/schools?open=${id}` : "/admin/schools", inUse(error, "This school"));
+  back(error ? `/admin/schools?open=${id}` : "/admin/schools", inUse(error, "This school"), "deleted");
 }

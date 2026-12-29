@@ -10,6 +10,16 @@ export type SentWork = {
 };
 export const WORK = "id, case_id, title, details, from_id, to_id, due_date, accepted_at, done_at, cancelled_at, created_at, case:cases(student:students(codename), category:categories(name_en))";
 
+// Where a sent work page was opened from, so its back link goes there. It travels in the address as ?from=.
+export type From = "today" | "you" | "to" | "all" | "case" | "reminders";
+export const fromOf = (v: unknown): From => (["you", "to", "all", "case", "reminders"].includes(String(v)) ? String(v) as From : "today");
+export const workHref = (id: string, from: From) => (from === "today" ? `/sent/${id}` : `/sent/${id}?from=${from}`);
+export function backOf(from: From, caseId: string | null): [string, string] {
+  if (from === "case" && caseId) return [`/cases/${caseId}`, "Case"];
+  if (from === "reminders") return ["/reminders", "Reminders"];
+  return from === "you" || from === "to" || from === "all" ? [`/sent?v=${from}`, "Sent work"] : ["/dashboard", "Today"];
+}
+
 export const isOpen = (w: SentWork) => !w.done_at && !w.cancelled_at;
 export function workState(w: SentWork): [string, string] {
   if (w.cancelled_at) return ["Cancelled", "bg-slate-200 text-slate-700"];

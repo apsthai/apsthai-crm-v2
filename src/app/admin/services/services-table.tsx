@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { btn, btnSmall, formEnd } from "@/components/buttons";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
 import { DeleteButton } from "@/components/delete-button";
@@ -22,7 +23,7 @@ export function ServicesTable({ rows, open, teams }: { rows: ServiceRow[]; open:
           The order here is the order in New case. A service no case uses can be deleted. One with cases can only be hidden: it no longer shows for new cases. Old cases stay as they are.
         </p>
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[860px] border-collapse text-sm">
           <thead>
             <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
@@ -58,7 +59,7 @@ export function ServicesTable({ rows, open, teams }: { rows: ServiceRow[]; open:
                   </td>
                   <td className="border-b border-slate-100 px-4 py-2.5 text-right">
                     <button type="button" onClick={() => setEditing(isOpen ? null : r.id)} aria-expanded={isOpen}
-                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy">{isOpen ? "Close" : "Edit"}</button>
+                      className={btnSmall}>{isOpen ? "Close" : "Edit"}</button>
                   </td>
                 </tr>,
                 isOpen && (
@@ -99,11 +100,11 @@ function EditService({ row, teams, onClose }: { row: ServiceRow; teams: { id: st
       <div>
         <h3 className="text-sm font-semibold text-slate-900">Stages</h3>
         <p className="text-[13px] text-slate-500">
-          Chance of closing drives the forecast on the Dashboard. The success stage is the one Admin approves; points and amounts to collect come from it.
+          Chance of closing drives the forecast on the Flight Deck. The success stage is the one Admin approves; points and amounts to collect come from it.
           Save your changes before using the arrows.
         </p>
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-sm">
           <thead>
             <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
@@ -156,10 +157,9 @@ function EditService({ row, teams, onClose }: { row: ServiceRow; teams: { id: st
         </table>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Submit>Save</Submit>
-        <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-600">Cancel</button>
         <span className="text-xs text-slate-500">{row.cases} {row.cases === 1 ? "case uses" : "cases use"} this service.</span>
-        {row.cases === 0 && <span className="ml-auto"><DeleteButton inForm action={deleteService} label="Delete this service" question={`Delete ${row.name_en} and its stages?`} /></span>}
+        {row.cases === 0 && <DeleteButton inForm action={deleteService} label="Delete this service" question={`Delete ${row.name_en} and its stages?`} />}
+        <span className={`${formEnd} ml-auto`}><button type="button" onClick={onClose} className={btn}>Cancel</button><Submit>Save changes</Submit></span>
       </div>
     </form>
   );
@@ -168,7 +168,7 @@ function EditService({ row, teams, onClose }: { row: ServiceRow; teams: { id: st
 export function AddService({ services }: { services: { id: string; name: string }[] }) {
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5">
-      <h2 className="text-base font-semibold text-slate-900">+ New service</h2>
+      <h2 className="text-base font-semibold text-slate-900">+ Add service</h2>
       <p className="mt-0.5 text-[13px] text-slate-500">
         Its stages are copied from the service you pick, then you can change them. Set its team commission in the Team commission tab,
         and which schools offer it in Schools &amp; rates.

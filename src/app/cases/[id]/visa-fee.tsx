@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { btn, formEnd } from "@/components/buttons";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
 import { fmtTHB } from "@/lib/money";
@@ -43,7 +44,7 @@ export function VisaFee({ caseId, fee, because, cases, canEdit, isAdmin, price, 
       ) : <p className="text-[13px] text-slate-600">Free because of: {cause ? <Link href={`/cases/${cause.id}`} className="text-navy hover:underline">{cause.label}</Link> : "Admin's decision"}</p>)}
       {canEdit && hasMoney && <p className="text-[13px] text-slate-500">Money has come in, so the case stays Fee charged.</p>}
       {canEdit && !hasMoney && noCase && <p className="text-[13px] text-slate-500">This student has no Study Abroad or Summer case, so Free cannot be chosen without Admin.</p>}
-      {canEdit && changed && <div className="flex gap-2"><Submit>Save visa fee</Submit><button type="button" onClick={() => { setPick(fee); setWhy(because ?? cases[0]?.id ?? ""); }} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-slate-600">Cancel</button></div>}
+      {canEdit && changed && <div className={formEnd}><button type="button" onClick={() => { setPick(fee); setWhy(because ?? cases[0]?.id ?? ""); }} className={btn}>Cancel</button><Submit>{fee ? "Save changes" : "Save visa fee"}</Submit></div>}
     </form>
   );
 }

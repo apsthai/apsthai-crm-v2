@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { btnSmall } from "@/components/buttons";
 import { AppShell } from "@/components/app-shell";
 import { DeleteButton } from "@/components/delete-button";
 import { Flash } from "@/components/flash";
@@ -52,7 +53,7 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
 
       <section className="rounded-xl border border-slate-200 bg-white">
         <h2 className="px-5 pt-4 pb-2 text-base font-semibold text-slate-900">Saved bills</h2>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full border-collapse text-sm sm:min-w-[720px]">
             <thead><tr><th className={th}>Bill</th><th className={`${th} hidden sm:table-cell`}>Activities</th><th className={`${th} hidden text-right sm:table-cell`}>Bill total</th><th className={`${th} text-right`}>Total cost</th><th className={`${th} hidden sm:table-cell`} /></tr></thead>
             <tbody>
@@ -61,8 +62,8 @@ export default async function BillsPage({ searchParams }: { searchParams: Promis
                 const links = acts.map(([id, name]) => <Link key={id} href={`/activities/${id}`} className="block text-navy hover:underline">{name}</Link>);
                 const buttons = admin && (b.closed ? <span className="text-xs text-slate-500">Locked: {b.closed} is closed. Reopen it first.</span> : (
                   <span className="inline-flex flex-wrap items-center gap-1.5 sm:justify-end">
-                    <Link href={`/financial/bills?edit=${b.id}#form`} data-edit aria-label={`Edit bill ${b.bill_no}`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy">Edit</Link>
-                    <DeleteButton action={deleteBill} fields={{ id: b.id }} question="Delete this?" />
+                    <Link href={`/financial/bills?edit=${b.id}#form`} data-edit aria-label={`Edit bill ${b.bill_no}`} className={btnSmall}>Edit</Link>
+                    <DeleteButton small action={deleteBill} fields={{ id: b.id }} question="Delete this?" />
                   </span>
                 ));
                 return (

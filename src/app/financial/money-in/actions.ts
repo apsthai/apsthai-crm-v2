@@ -28,5 +28,5 @@ export async function deleteReceipt(fd: FormData) {
   if (me.role !== "admin") redirect(url);
   const { error } = await supabase.rpc("delete_receipt", { p_id: String(fd.get("id") ?? "") });
   revalidatePath("/", "layout");
-  redirect(`${url}&${error ? `err=${encodeURIComponent(error.message)}` : "ok=1"}`);
+  redirect(`${url}&${error ? `err=${encodeURIComponent(error.message)}` : "ok=deleted"}`);
 }

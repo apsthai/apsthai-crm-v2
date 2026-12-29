@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { btn, formEnd } from "@/components/buttons";
 import { DatePick } from "@/components/date-pick";
 import { inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
@@ -9,7 +10,7 @@ import { updateStage } from "./actions";
 export type ChipState = "done" | "now" | "todo" | "skip" | "fail" | "pending";
 
 const LOOK: Record<ChipState, { icon: string; cls: string; label: string }> = {
-  done: { icon: "✓", cls: "border-navy bg-navy text-white", label: "Completed" },
+  done: { icon: "✓", cls: "border-navy bg-navy text-white", label: "Done" },
   now: { icon: "●", cls: "border-navy bg-navy-50 text-navy", label: "In progress" },
   todo: { icon: "○", cls: "border-slate-200 bg-white text-slate-500", label: "Not started" },
   skip: { icon: "–", cls: "border-slate-200 bg-slate-50 text-slate-400", label: "Skipped" },
@@ -18,7 +19,7 @@ const LOOK: Record<ChipState, { icon: string; cls: string; label: string }> = {
 };
 
 const STATUSES = [
-  ["in_progress", "In progress"], ["completed", "Completed"], ["skipped", "Skipped"], ["failed", "Failed"], ["not_started", "Not started"],
+  ["in_progress", "In progress"], ["completed", "Done"], ["skipped", "Skipped"], ["failed", "Failed"], ["not_started", "Not started"],
 ];
 
 export function StageChip({ caseId, applicationId, stageId, name, state, note, current, success, canEdit, big, today }: {
@@ -63,7 +64,7 @@ export function StageChip({ caseId, applicationId, stageId, name, state, note, c
           <input type="hidden" name="stage_id" value={stageId} />
           {applicationId && <input type="hidden" name="application_id" value={applicationId} />}
           <div className="text-sm font-semibold">{name}</div>
-          {success && <p className="text-xs text-amber-800">Completing this stage sends the case to Admin for approval.</p>}
+          {success && <p className="text-xs text-amber-800">Marking this stage as done sends the case to Admin for approval.</p>}
           <label className="flex flex-col gap-1 text-[13px] font-medium text-slate-600">Status
             {/* Opens with what is saved now, so a second look shows exactly what was entered. */}
             <select name="status" defaultValue={current?.status ?? "in_progress"} className={inputCls}>
@@ -76,9 +77,9 @@ export function StageChip({ caseId, applicationId, stageId, name, state, note, c
           <label className="flex flex-col gap-1 text-[13px] font-medium text-slate-600">Note
             <input name="remark" placeholder="Optional" defaultValue={current?.remark ?? ""} className={inputCls} />
           </label>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setOpen(false)} className="rounded-lg px-3 py-2 text-sm text-slate-600 hover:bg-slate-50">Cancel</button>
-            <Submit>Save</Submit>
+          <div className={formEnd}>
+            <button type="button" onClick={() => setOpen(false)} className={btn}>Cancel</button>
+            <Submit>Save changes</Submit>
           </div>
         </form>
       )}

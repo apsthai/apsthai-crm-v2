@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { btnSmall } from "@/components/buttons";
 import { AppShell } from "@/components/app-shell";
 import { DeleteButton } from "@/components/delete-button";
 import { Flash } from "@/components/flash";
@@ -136,17 +137,17 @@ export default async function WorkLogPage({ searchParams }: { searchParams: Prom
       </div>
 
       <section className="rounded-xl border border-slate-200 bg-white">
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full sm:min-w-[640px] border-collapse text-sm">
             <thead><tr><th className={th}>{t.date_label}</th><th className={th}>Item</th><th className={`${th} hidden sm:table-cell`}>Paid to</th><th className={`${th} hidden text-right sm:table-cell`}>Amount</th><th className={`${th} hidden sm:table-cell`} /></tr></thead>
             <tbody>
               {items.map((i) => {
                 const r = rounds.get(i.id);
                 const who = i.people.map((p) => p.staff.codename).join(", ") + (i.people.length > 2 ? ` (${i.people.length})` : "");
-                const buttons = r?.locked ? <span className="text-xs text-slate-500">Round checked</span> : canChange(i) && (
+                const buttons = r?.locked ? <span className="text-xs text-slate-500">Locked: round checked</span> : canChange(i) && (
                 <span className="inline-flex flex-wrap gap-1.5 sm:justify-end">
-                  <Link href={`${here}&edit=${i.id}#form`} data-edit aria-label={`Edit ${nameOf(i)}`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy">Edit</Link>
-                  <DeleteButton action={deleteItem} fields={{ id: i.id, type: t.id, p: period.period_start }} question="Delete this?" />
+                  <Link href={`${here}&edit=${i.id}#form`} data-edit aria-label={`Edit ${nameOf(i)}`} className={btnSmall}>Edit</Link>
+                  <DeleteButton small action={deleteItem} fields={{ id: i.id, type: t.id, p: period.period_start }} question="Delete this?" />
                 </span>
               );
                 return (

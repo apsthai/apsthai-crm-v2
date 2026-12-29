@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { btn, btnMain, formEnd } from "@/components/buttons";
 import { DatePick } from "@/components/date-pick";
 import { Field, inputCls } from "@/components/fields";
+import { DeleteButton } from "@/components/delete-button";
 import { Submit } from "@/components/submit";
 import { fmtDate } from "@/lib/dates";
 import { money, n2 } from "@/lib/fin";
@@ -19,11 +21,11 @@ export function CollectTable({ rows, addByHand, today, inAWeek }:
   const [cur, setCur] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
-  const schools = useMemo(() => [...new Set(rows.map((r) => r.school || "No institution"))].sort(), [rows]);
+  const schools = useMemo(() => [...new Set(rows.map((r) => r.school || "No school"))].sort(), [rows]);
   const currencies = useMemo(() => [...new Set(rows.map((r) => r.currency))].sort(), [rows]);
   const due = (r: Row) => !!r.followUpOn && r.followUpOn <= today;
   // Follow-ups that are due come first, then the rest in the order they were added.
-  const shown = rows.filter((r) => (!school || (r.school || "No institution") === school) && (!cur || r.currency === cur))
+  const shown = rows.filter((r) => (!school || (r.school || "No school") === school) && (!cur || r.currency === cur))
     .sort((a, b) => Number(due(b)) - Number(due(a)) || (due(a) && due(b) ? a.followUpOn!.localeCompare(b.followUpOn!) : 0));
   const chosen = rows.filter((r) => picked.includes(r.id));
   const pickedCur = chosen[0]?.currency;
@@ -40,8 +42,8 @@ export function CollectTable({ rows, addByHand, today, inAWeek }:
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <select aria-label="Institution" value={school} onChange={(e) => setSchool(e.target.value)} className={sel}>
-            <option value="">All institutions</option>
+          <select aria-label="School" value={school} onChange={(e) => setSchool(e.target.value)} className={sel}>
+            <option value="">All schools</option>
             {schools.map((s) => <option key={s}>{s}</option>)}
           </select>
           <select aria-label="Currency" value={cur} onChange={(e) => setCur(e.target.value)} className={sel}>
@@ -50,13 +52,13 @@ export function CollectTable({ rows, addByHand, today, inAWeek }:
           </select>
         </div>
       </div>
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full min-w-[860px] border-collapse text-sm">
           <thead>
             <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
               <th className="border-b border-slate-200 px-4 py-2.5 font-semibold"><span className="sr-only">Pick</span></th>
               <th className="border-b border-slate-200 px-4 py-2.5 font-semibold">Student</th>
-              <th className="border-b border-slate-200 px-4 py-2.5 font-semibold">Institution · programme</th>
+              <th className="border-b border-slate-200 px-4 py-2.5 font-semibold">School · programme</th>
               <th className="border-b border-slate-200 px-4 py-2.5 font-semibold">Service</th>
               <th className="border-b border-slate-200 px-4 py-2.5 font-semibold">How it is worked out</th>
               <th className="border-b border-slate-200 px-4 py-2.5 text-right font-semibold">Amount</th>
@@ -127,11 +129,11 @@ export function CollectTable({ rows, addByHand, today, inAWeek }:
           {addByHand}
           {chosen.length > 0 ? (
             <Link href={`/financial/invoices/new?r=${picked.join(",")}`}
-              className="rounded-lg bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy-dark">
+              className={btnMain}>
               Create invoice for {chosen.length} {chosen.length === 1 ? "student" : "students"}
             </Link>
           ) : (
-            <span className="cursor-not-allowed rounded-lg bg-slate-200 px-4 py-2 text-sm font-medium text-slate-500">Create invoice</span>
+            <span className={`${btnMain} pointer-events-none opacity-50`} aria-disabled="true">Create invoice</span>
           )}
         </div>
       </div>
@@ -144,7 +146,6 @@ const CURRENCIES = ["GBP", "THB", "SGD", "USD", "AUD", "EUR", "NZD", "CAD", "CHF
 // Everything about one amount in one place: what it is, how much, and when to chase it.
 function EditPanel({ row, inAWeek, onClose }: { row: Row; inAWeek: string; onClose: () => void }) {
   const [remind, setRemind] = useState(!!row.followUpOn);
-  const [sure, setSure] = useState(false);
   return (
     <div className="flex flex-wrap items-start gap-x-6 gap-y-4 rounded-lg border border-slate-200 bg-white p-4">
       <form action={saveReceivable} className="flex min-w-0 flex-[999_1_560px] flex-col gap-3">
@@ -179,30 +180,16 @@ function EditPanel({ row, inAWeek, onClose }: { row: Row; inAWeek: string; onClo
               placeholder="e.g. Asked the school for the amount on 14 Oct" />
           </Field>
         </div>
-        <div className="flex gap-2">
-          <Submit>Save</Submit>
-          <button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm text-slate-600 hover:border-navy">Cancel</button>
+        <div className={formEnd}>
+          <button type="button" onClick={onClose} className={btn}>Cancel</button>
+          <Submit>Save changes</Submit>
         </div>
       </form>
       <div className="flex flex-[1_1_200px] flex-col gap-2 border-slate-200 text-sm sm:border-l sm:pl-6">
         <span className="font-medium text-slate-700">{row.canDelete ? "Added by mistake?" : "Not going to bill this?"}</span>
-        {!sure ? (
-          <button type="button" data-edit onClick={() => setSure(true)}
-            className="self-start rounded-lg border border-red-300 px-3 py-1.5 text-[13px] text-brand-red hover:bg-red-50">
-            {row.canDelete ? "Delete this amount" : "Not collecting"}
-          </button>
-        ) : (
-          <form action={row.canDelete ? deleteReceivable : dropReceivable} className="flex flex-col gap-2">
-            <input type="hidden" name="id" value={row.id} />
-            <span className="text-[13px] text-slate-600">
-              {row.canDelete ? `Delete ${row.student}'s amount? This cannot be undone.` : `Take ${row.student} off the list?`}
-            </span>
-            <div className="flex gap-2">
-              <Submit variant="danger">Yes</Submit>
-              <button type="button" onClick={() => setSure(false)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] text-slate-600">No</button>
-            </div>
-          </form>
-        )}
+        <DeleteButton action={row.canDelete ? deleteReceivable : dropReceivable} fields={{ id: row.id }}
+          label={row.canDelete ? "Delete this amount" : "Not collecting"} confirm={row.canDelete ? "Yes, delete" : "Yes, take off"}
+          question={row.canDelete ? `Delete ${row.student}'s amount? This cannot be undone.` : `Take ${row.student} off the list?`} />
       </div>
     </div>
   );
@@ -249,7 +236,7 @@ export function AddByHand({ cases, fixedCase, inAWeek, backTo, label = "+ Add an
   { cases?: CaseOption[]; fixedCase?: string; inAWeek: string; backTo?: string; label?: string; up?: boolean }) {
   return (
     <details className="relative" data-edit>
-      <summary className="cursor-pointer list-none rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-navy hover:border-navy">
+      <summary className={btn}>
         {label}
       </summary>
       <form action={addReceivable}
@@ -274,7 +261,7 @@ export function AddByHand({ cases, fixedCase, inAWeek, backTo, label = "+ Add an
         <Field label="Note">
           <textarea name="follow_up_note" rows={2} className={inputCls} placeholder="e.g. Waiting for the school to confirm the amount" />
         </Field>
-        <Submit>Add to the list</Submit>
+        <div className={formEnd}><Submit>Add to the list</Submit></div>
       </form>
     </details>
   );

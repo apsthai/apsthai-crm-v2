@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useState } from "react";
 import Link from "next/link";
+import { btn, formEnd } from "@/components/buttons";
 import { Field, inputCls } from "@/components/fields";
 import { DeleteButton } from "@/components/delete-button";
 import { Submit } from "@/components/submit";
@@ -57,9 +58,9 @@ export function CorrectionForm({ fix, month, people }: { fix: Fix; month: string
             : <>Next round: <b className={diff < 0 ? "text-brand-red" : "text-emerald-700"}>{diff < 0 ? "−" : "+"}฿{n2(Math.abs(diff))}</b> {diff < 0 ? "taken off" : "added"}</>}
         </p>
         {err && <p role="alert" className="text-sm text-brand-red">{err}</p>}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className={formEnd}>
+          <Link href={`/financial/payouts?m=${month}`} className={btn}>Cancel</Link>
           <Submit busy={busy}>{fix.id ? "Save changes" : "Save correction"}</Submit>
-          <Link href={`/financial/payouts?m=${month}`} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-navy hover:border-navy">Cancel</Link>
         </div>
       </form>
       {fix.id && <div className="mt-3 border-t border-slate-100 pt-3"><DeleteButton action={deleteCorrection} fields={{ id: fix.id, month }} label="Delete correction" question="Delete this correction?" small /></div>}

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { btn, btnMain } from "@/components/buttons";
 import { AppShell } from "@/components/app-shell";
+import { DeleteButton } from "@/components/delete-button";
 import { Flash } from "@/components/flash";
 import { Submit } from "@/components/submit";
 import { getMe, seesAll } from "@/lib/auth";
@@ -48,25 +50,19 @@ export default async function InvoicePage({ params, searchParams }:
         <div className="flex flex-wrap gap-2">
           {inv.status !== "cancelled" && (
             <Link href={`/financial/invoices/${inv.id}/print`} target="_blank"
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-navy hover:border-navy">
+              className={btn}>
               {inv.status === "draft" ? "Preview" : "Print / PDF"}
             </Link>
           )}
           {inv.status === "draft" && (
             <>
-              <form action={deleteDraft}><input type="hidden" name="id" value={inv.id} /><Submit variant="danger">Delete draft</Submit></form>
+              <DeleteButton action={deleteDraft} fields={{ id: inv.id }} label="Delete draft" question="Delete this draft? The students go back to To collect." />
               <form action={issueInvoice}><input type="hidden" name="id" value={inv.id} /><Submit>Issue invoice</Submit></form>
             </>
           )}
           {inv.status === "issued" && payments.length === 0 && (
-            <details className="relative">
-              <summary className="cursor-pointer list-none rounded-lg border border-red-300 bg-white px-4 py-2 text-sm font-medium text-brand-red hover:bg-red-50">Cancel invoice</summary>
-              <form action={cancelInvoice} className="absolute right-0 z-10 mt-1 w-64 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
-                <input type="hidden" name="id" value={inv.id} />
-                <p className="mb-2 text-[13px] text-slate-600">The number {inv.invoice_no} is not used again. The students go back to To collect.</p>
-                <Submit variant="danger" className="w-full">Yes, cancel it</Submit>
-              </form>
-            </details>
+            <DeleteButton action={cancelInvoice} fields={{ id: inv.id }} label="Cancel invoice" confirm="Yes, cancel invoice"
+              question={`The number ${inv.invoice_no} is not used again. The students go back to To collect.`} />
           )}
         </div>
       </div>
@@ -88,7 +84,7 @@ export default async function InvoicePage({ params, searchParams }:
                 <div>{inv.thai_vat ? "Thai invoice" : "English invoice"}{Number(inv.wht_pct) ? " · WHT 3%" : ""}</div>
               </div>
             </div>
-            <div className="mt-4 overflow-x-auto">
+            <div className="mt-4 relative overflow-x-auto">
               <table className="w-full min-w-[480px] border-collapse text-sm">
                 <tbody>
                   {lines.map((l, i) => {
@@ -110,7 +106,7 @@ export default async function InvoicePage({ params, searchParams }:
             </div>
             <div className="mt-3 ml-auto flex max-w-xs flex-col gap-1 text-sm">
               {inv.thai_vat && <>
-                <div className="flex justify-between text-slate-600"><span>Before VAT</span><span>{n2(t.sub)}</span></div>
+                <div className="flex justify-between text-slate-600"><span>Without VAT</span><span>{n2(t.sub)}</span></div>
                 <div className="flex justify-between text-slate-600"><span>VAT 7%</span><span>{n2(t.vat)}</span></div>
               </>}
               <div className="flex justify-between font-semibold"><span>Total ({inv.currency})</span><span>{n2(total)}</span></div>
@@ -134,20 +130,13 @@ export default async function InvoicePage({ params, searchParams }:
                       {rc && <span className="text-slate-500"> · {rc.receipt_no}</span>}
                       {Number(p.wht_thb) > 0 && <span className="text-slate-500"> + WHT ฿{n2(Number(p.wht_thb))}</span>}
                       <div className="text-xs text-slate-500">
-                        Before VAT ฿{n2(Number(p.revenue_ex_vat))} · pays {money((p.payment_lines ?? []).reduce((s, l) => s + Number(l.amount), 0), inv.currency)}
+                        Without VAT ฿{n2(Number(p.revenue_ex_vat))} · pays {money((p.payment_lines ?? []).reduce((s, l) => s + Number(l.amount), 0), inv.currency)}
                       </div>
                     </div>
                     {rc ? (
                       <Link href={`/financial/money-in?m=${rc.date.slice(0, 7)}&edit=${rc.id}`} className="text-[13px] text-navy hover:underline">Open in Money in</Link>
-                    ) : <details className="relative">
-                      <summary className="cursor-pointer list-none text-xs text-slate-500 hover:text-brand-red">Delete</summary>
-                      <form action={deletePayment} className="absolute right-0 z-10 mt-1 w-64 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
-                        <input type="hidden" name="invoice_id" value={inv.id} />
-                        <input type="hidden" name="payment_id" value={p.id} />
-                        <p className="mb-2 text-[13px] text-slate-600">Delete this money in? Commission worked out from it is taken off too. Not possible once that commission is paid.</p>
-                        <Submit variant="danger" className="w-full">Yes, delete</Submit>
-                      </form>
-                    </details>}
+                    ) : <DeleteButton small action={deletePayment} fields={{ invoice_id: inv.id, payment_id: p.id }}
+                      question="Delete this money in? Commission worked out from it is taken off too. Not possible once that commission is paid." />}
                   </div>
                   );
                 })}
@@ -160,7 +149,7 @@ export default async function InvoicePage({ params, searchParams }:
           <aside className="flex flex-[1_1_300px] flex-col items-start gap-3 rounded-xl border-2 border-navy bg-white p-5 text-sm text-slate-600">
             <h2 className="text-base font-semibold text-slate-900">{money(left, inv.currency)} left to come in</h2>
             <p>Money is recorded with its receipt number in Money in. The payer and the amount are filled in from this invoice.</p>
-            <Link href={`/financial/money-in?invoice=${inv.id}`} className="rounded-lg bg-navy px-4 py-2 font-medium text-white hover:bg-navy-dark">Record money in</Link>
+            <Link href={`/financial/money-in?invoice=${inv.id}`} className={btnMain}>Record money in</Link>
           </aside>
         )}
         {inv.status === "draft" && (

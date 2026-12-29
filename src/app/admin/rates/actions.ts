@@ -35,5 +35,5 @@ export async function deleteRate(currency: string, asOf: string) {
     if (used.some((u) => u.count)) return back("/admin/rates", `${currency} is already used, so keep at least one rate`);
   }
   const { error } = await sb.from("exchange_rates").delete().eq("currency", currency).eq("as_of", asOf);
-  back("/admin/rates", error);
+  back("/admin/rates", error, "deleted");
 }

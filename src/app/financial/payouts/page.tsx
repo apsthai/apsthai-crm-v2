@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { btn, btnSmall, formEnd } from "@/components/buttons";
 import { AppShell } from "@/components/app-shell";
 import { DatePick } from "@/components/date-pick";
 import { Field, inputCls } from "@/components/fields";
@@ -160,7 +161,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
 
       {fix && <CorrectionForm key={fix.id ?? fix.line ?? "add"} fix={fix} month={links.month} people={people} />}
 
-      <Group links={links} title={`Team · paid ${fmtDate(teamDate)}`} sub="5% of money in before VAT (or the service's own rate), split equally between the case's staff, plus work paid per piece (Work log), shares of activities and corrections of earlier rounds. All amounts are before WHT."
+      <Group links={links} title={`Team · paid ${fmtDate(teamDate)}`} sub="5% of money in without VAT (or the service's own rate), split equally between the case's staff, plus work paid per piece (Work log), shares of activities and corrections of earlier rounds. All amounts are before WHT."
         total={sum(team)} payouts={team} period={period} kind="team" />
       <Group links={links} title={`Partners · paid ${fmtDate(partnerDate)}`} sub="Their % of the THB that came in, VAT included. Paid on the last day of the next month; in December, on 27 Dec."
         total={sum(partners)} payouts={partners} period={period} kind="partner" />
@@ -172,7 +173,7 @@ export default async function PayoutsPage({ searchParams }: { searchParams: Prom
         <div className="flex flex-wrap gap-2">
           <form action={refreshRound}><input type="hidden" name="period" value={period} /><Submit variant="ghost">Work out again</Submit></form>
           <PrintRound />
-          {canFix && <Link href={`/financial/payouts?m=${links.month}&add=1#correct`} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-navy hover:border-navy">+ Add a correction</Link>}
+          {canFix && <Link href={`/financial/payouts?m=${links.month}&add=1#correct`} className={btn}>+ Add a correction</Link>}
           {all.some((p) => p.status === "draft") && period <= monthStart(today) && (
             <form action={markRoundChecked}>
               <input type="hidden" name="period" value={period} />
@@ -198,7 +199,7 @@ function Group({ links, title, sub, total, payouts, period, kind }:
         <span className="text-base font-semibold">{baht(total)}</span>
       </div>
       {payouts.length === 0 ? <p className="px-5 pb-5 text-sm text-slate-500">Nothing in this round.</p> : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[760px] border-collapse text-sm">
             <thead>
               <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
@@ -220,7 +221,7 @@ function Group({ links, title, sub, total, payouts, period, kind }:
                     <td className="border-b border-slate-100 px-4 py-2.5 font-semibold">
                       {who}
                       {/* A one-page summary to save as PDF and send to this person or partner. */}
-                      <Link href={`/financial/payouts/${p.id}`} className="no-print ml-2 rounded-md border border-slate-300 bg-white px-2 py-0.5 text-xs font-normal text-navy hover:border-navy">Summary PDF</Link>
+                      <Link href={`/financial/payouts/${p.id}`} className={`${btnSmall} no-print ml-2`}>Summary PDF</Link>
                     </td>
                     <td className="border-b border-slate-100 px-4 py-2.5 text-slate-500">{p.lines.length} {p.lines.length === 1 ? "line" : "lines"}</td>
                     <td className="border-b border-slate-100" /><td className="border-b border-slate-100" />
@@ -268,7 +269,7 @@ function Group({ links, title, sub, total, payouts, period, kind }:
                         <td className="border-b border-slate-100 px-4 py-2 text-right whitespace-nowrap text-slate-600">{share}</td>
                         <td className="border-b border-slate-100 px-4 py-2 text-right whitespace-nowrap">{adjust ? signed(Number(l.amount)) : `฿${n2(Number(l.amount))}`}</td>
                         <td className="border-b border-slate-100 px-4 py-2">
-                          {fixLabel && <Link href={`/financial/payouts?m=${links.month}&fix=${l.id}#correct`} aria-label={`${fixLabel}: ${who}, ${lineName(l)}`} className="no-print text-xs text-navy hover:underline">{fixLabel}</Link>}
+                          {fixLabel && <Link href={`/financial/payouts?m=${links.month}&fix=${l.id}#correct`} aria-label={`${fixLabel}: ${who}, ${lineName(l)}`} className={`no-print ${btnSmall}`}>{fixLabel}</Link>}
                         </td>
                       </tr>
                     );
@@ -293,7 +294,7 @@ function fmtShare(s: number | null) {
 function PayForm({ payout, period }: { payout: PayoutRaw; period: string }) {
   return (
     <details className="no-print relative">
-      <summary className="cursor-pointer list-none rounded-md border border-slate-300 bg-white px-2 py-0.5 text-xs text-navy hover:border-navy">Mark paid</summary>
+      <summary className={btnSmall}>Mark as paid</summary>
       <form action={markPaid} className="absolute right-0 z-10 mt-1 flex w-72 flex-col gap-2.5 rounded-lg border border-slate-200 bg-white p-3 shadow-lg">
         <input type="hidden" name="payout_id" value={payout.id} />
         <input type="hidden" name="period" value={period} />
@@ -302,7 +303,7 @@ function PayForm({ payout, period }: { payout: PayoutRaw; period: string }) {
           <input name="paid_amount" defaultValue={n2(Number(payout.total))} inputMode="decimal" className={`${inputCls} text-right`} />
         </Field>
         <Field label="Note (optional)"><input name="note" className={inputCls} /></Field>
-        <Submit>Save as paid</Submit>
+        <div className={formEnd}><Submit>Save as paid</Submit></div>
       </form>
     </details>
   );

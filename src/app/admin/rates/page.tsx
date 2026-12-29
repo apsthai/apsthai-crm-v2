@@ -38,11 +38,11 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
         <div className="px-5 pt-4 pb-3">
           <h2 className="text-base font-semibold text-slate-900">Exchange rates</h2>
           <p className="mt-0.5 text-[13px] text-slate-500">
-            THB for 1 unit. Used for the Dashboard and the To collect totals, not for invoices or money in (those use the real THB).
+            THB for 1 unit. Used for the Flight Deck and the To collect totals, not for invoices or money in (those use the real THB).
             Type only the rates that change. Old rates are kept, so past months keep the rate they had.
           </p>
         </div>
-        <table className="w-full border-collapse text-sm">
+        <div className="relative overflow-x-auto"><table className="w-full border-collapse text-sm">
           <thead>
             <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
               <th className="border-b border-slate-200 px-5 py-2.5 font-semibold">Currency</th>
@@ -79,7 +79,7 @@ export default async function RatesPage({ searchParams }: { searchParams: Promis
               <td />
             </tr>
           </tbody>
-        </table>
+        </table></div>
         <div className="flex flex-wrap items-end justify-between gap-3 border-t border-slate-100 px-5 py-3.5">
           <label className="flex flex-col gap-1 text-[13px] font-medium text-slate-600">New rates start on
             <DatePick name="as_of" defaultValue={today} label="New rates start on" />

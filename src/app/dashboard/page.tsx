@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { btnMain, btnSmall } from "@/components/buttons";
 import { AppShell, Bar, Card, TodayTabs } from "@/components/app-shell";
 import { Flash } from "@/components/flash";
 import { getMe, isViewer, seesAll } from "@/lib/auth";
@@ -109,7 +110,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           <p className="mt-1 text-sm text-slate-500">{greeting}, {me.codename} · {fmtLongDate(today)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {!viewer && <Link href="/sent/new" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-navy hover:border-navy">+ Send work</Link>}
+          {!viewer && <Link href="/sent/new" className={btnMain}>+ Send work</Link>}
           <TodayTabs active="/dashboard" />
         </div>
       </div>
@@ -137,7 +138,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           <aside className="flex min-w-0 flex-[2_1_300px] flex-col gap-6">
             <Card title="Your cases">
               <Row label="No next step" value={mineLoad.noNext} />
-              <Row label="Untouched for 14 days" value={mineLoad.quiet} last />
+              <Row label="No update for 14 days" value={mineLoad.quiet} last />
               <p className="mt-2 text-sm"><Link href="/reminders" className="text-navy hover:underline">Open list</Link></p>
             </Card>
             {youSent}
@@ -168,7 +169,7 @@ function Needs({ needs, viewer }: { needs: Need[]; viewer: boolean }) {
           <li key={n.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-100 py-3 text-sm last:border-0">
             <div className="min-w-0 flex-[1_1_280px]"><div className="font-medium text-slate-900">{n.what}</div><div className="text-[13px] text-slate-500">{n.about}</div></div>
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${PILL[n.tone]}`}>{n.pill}</span>
-            <Link href={n.href} className="ml-auto rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-center text-[13px] font-medium text-navy hover:border-navy md:w-32">{n.button}</Link>
+            <Link href={n.href} className={`${btnSmall} ml-auto md:w-32`}>{n.button}</Link>
           </li>
         ))}
       </ul>
@@ -177,14 +178,14 @@ function Needs({ needs, viewer }: { needs: Need[]; viewer: boolean }) {
 }
 
 function Team({ load, today }: { load: Workload; today: string }) {
-  const th = "border-b border-slate-200 px-3 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase";
-  const td = "border-b border-slate-100 px-3 py-2.5";
+  const th = "border-b border-slate-200 px-2 sm:px-3 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase";
+  const td = "border-b border-slate-100 px-2 sm:px-3 py-2.5";
   const ph = <span className="sr-only">List</span>;
   return (
     <Card title="Team work" sub="One line for each person. Red is only for work past its date.">
-      <div className="overflow-x-auto">
+      <div className="relative overflow-x-auto">
         <table className="w-full border-collapse text-sm">
-          <thead><tr className="text-left"><th className={th}>Staff</th><th className={th}>Late</th><th className={th}>No next step</th><th className={th}>Quiet for 14 days</th><th className={th}>{ph}</th></tr></thead>
+          <thead><tr className="text-left"><th className={th}>Staff</th><th className={th}>Late</th><th className={th}>No next step</th><th className={th}>No update for 14 days</th><th className={th}>{ph}</th></tr></thead>
           <tbody>
             {load.staff.map((s) => {
               const p = personLoad(load, s.id, today);

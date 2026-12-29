@@ -11,12 +11,12 @@ const s = (fd: FormData, k: string) => {
 };
 
 // Back to the Reminders page (keeping the staff filter) with a message. RLS decides who may change a task.
-function back(fd: FormData, error?: string | null) {
+function back(fd: FormData, error?: string | null, ok = "1") {
   revalidatePath("/", "layout");
   const staff = s(fd, "staff");
   const q = new URLSearchParams();
   if (staff) q.set("staff", staff);
-  q.set(error ? "err" : "ok", error ?? "1");
+  q.set(error ? "err" : "ok", error ?? ok);
   redirect(`/reminders?${q}`);
 }
 
@@ -26,7 +26,7 @@ const changed = (r: Res) => r.error?.message ?? (r.data && r.data.length ? null 
 export async function doneTask(fd: FormData) {
   const { supabase } = await getMe();
   const r = await supabase.from("tasks").update({ done_at: new Date().toISOString() }).eq("id", s(fd, "task_id")!).select("id");
-  back(fd, changed(r));
+  back(fd, changed(r), "done");
 }
 
 // Move a task to today + N days.

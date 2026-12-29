@@ -104,6 +104,14 @@ The database in Supabase was kept and is the source of truth.
   pages, clicks or hours. `staff_days` and `notice_reads` have no ChangeLog trigger on purpose.
 - A notice stays on the team's Today until each person presses "I have read this".
 
+## Looks and words (Dec 2026)
+- Buttons take their look from `src/components/buttons.ts` (`btn` 40px, `btnSmall` 32px in table rows and headers) or `Submit`. Never write button classes by hand.
+  One navy button for the main job of a form or page, white for the rest, red words for delete. Cancel then Save, on the right.
+- Anything that deletes, removes or cancels goes through `DeleteButton`: it asks on the spot, "Yes, delete / No" or "Yes, <action> / No".
+- "Save changes" when editing; the action's name when adding ("Add note"). "+ New" is only for a case or an activity, "+ Add" for a row in a page.
+- After an action, redirect with a word `Flash` knows (`ok=deleted`, `ok=sent`...). Words: "Next step", "No update for 14 days", "Every 3 months", "Without VAT", "Locked: reason".
+- A wide table sits in `relative overflow-x-auto` (both), or the whole page scrolls sideways on a phone.
+
 ## Roles
 - `staff`: own cases. `admin`: everything. `viewer` (owner-approved 18 Nov 2026, for the advisor): sees every page admin sees,
   changes nothing, never sees contact details. In the database a restrictive policy on every table refuses any insert,

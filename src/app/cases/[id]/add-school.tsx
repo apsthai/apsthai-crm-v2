@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formEnd } from "@/components/buttons";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
 import { addApplication } from "./actions";
@@ -84,7 +85,7 @@ export function AddSchool({ caseId, schools, currencies, ukOnly }: { caseId: str
           {currencies.map((x) => <option key={x}>{x}</option>)}
         </select>
       </Field>
-      <Submit>Add school</Submit>
+      <div className={formEnd}><Submit>Add school</Submit></div>
     </form>
   );
 }

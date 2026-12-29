@@ -29,7 +29,7 @@ export function VisaMoney({ rows, caseId, isAdmin }: { rows: Row[]; caseId: stri
   return (
     <Card title="Money in" right={<span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${rows.length ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{rows.length ? "Paid" : "Not paid yet"}</span>}>
       {rows.length > 0 && (
-        <div className="mb-3 overflow-x-auto">
+        <div className="mb-3 relative overflow-x-auto">
           <table className="w-full border-collapse text-sm">
             <thead><tr><th className={`${head} text-left`}>Receipt</th><th className={`${head} text-left`}>Date</th><th className={`${head} text-right`}>Incl. VAT</th><th className={`${head} text-right`}>Without VAT</th></tr></thead>
             <tbody>
@@ -44,7 +44,7 @@ export function VisaMoney({ rows, caseId, isAdmin }: { rows: Row[]; caseId: stri
         </div>
       )}
       <p className="text-[13px] text-slate-500">
-        {isAdmin ? <>Record it on the <Link href={`/financial/money-in?case=${caseId}`} className="text-navy hover:underline">Money in</Link> page and choose this case.</> : "Pong records it when the family has paid."} No invoice is needed.
+        {isAdmin ? <>Record it on the <Link href={`/financial/money-in?case=${caseId}`} className="text-navy hover:underline">Money in</Link> page and choose this case.</> : "Admin records it when the family has paid."} No invoice is needed.
       </p>
     </Card>
   );

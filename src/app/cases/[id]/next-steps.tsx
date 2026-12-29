@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { btn, formEnd } from "@/components/buttons";
 import { DatePick } from "@/components/date-pick";
 import { DeleteButton } from "@/components/delete-button";
 import { Field, inputCls } from "@/components/fields";
@@ -9,7 +10,7 @@ import { addTask, deleteTask, toggleTask, updateTask } from "./actions";
 
 export type Step = { id: string; title: string; date: string; due: string; tone: "late" | "today" | "plain"; assigned: string | null; who: string; done: boolean; mayTick: boolean };
 type Person = { id: string; name: string };
-const btn = "flex min-h-10 flex-1 items-center justify-center rounded-lg border border-slate-300 bg-white px-3 text-[13px] font-medium whitespace-nowrap text-navy hover:border-navy sm:flex-none";
+const wide = `${btn} flex-1 whitespace-nowrap sm:flex-none`;
 
 // Buttons with words, no tick box (owner, 29 Dec 2026).
 function StepRow({ t, caseId, canEdit, people }: { t: Step; caseId: string; canEdit: boolean; people: Person[] }) {
@@ -27,7 +28,7 @@ function StepRow({ t, caseId, canEdit, people }: { t: Step; caseId: string; canE
             </select>
           </Field>
         </div>
-        <div className="flex gap-2"><Submit>Save</Submit><button type="button" onClick={() => setEdit(false)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-navy hover:border-navy">Cancel</button></div>
+        <div className={formEnd}><button type="button" onClick={() => setEdit(false)} className={btn}>Cancel</button><Submit>Save changes</Submit></div>
       </form>
       <div className="border-t border-slate-200 pt-2.5"><DeleteButton action={deleteTask} fields={{ case_id: caseId, task_id: t.id }} question="Delete this?" small /></div>
     </li>
@@ -40,10 +41,10 @@ function StepRow({ t, caseId, canEdit, people }: { t: Step; caseId: string; canE
         {t.mayTick && (
           <form action={toggleTask} className="contents">
             <input type="hidden" name="case_id" value={caseId} /><input type="hidden" name="task_id" value={t.id} /><input type="hidden" name="done" value={t.done ? "0" : "1"} />
-            <button type="submit" data-edit aria-label={t.done ? `Not done yet: ${t.title}` : `Mark as done: ${t.title}`} className={btn}>{t.done ? "Not done yet" : "Mark as done"}</button>
+            <button type="submit" data-edit aria-label={t.done ? `Not done yet: ${t.title}` : `Mark as done: ${t.title}`} className={wide}>{t.done ? "Not done yet" : "Mark as done"}</button>
           </form>
         )}
-        {canEdit && <button type="button" data-edit aria-label={`Edit task ${t.title}`} onClick={() => setEdit(true)} className={btn}>Edit</button>}
+        {canEdit && <button type="button" data-edit aria-label={`Edit task ${t.title}`} onClick={() => setEdit(true)} className={wide}>Edit</button>}
       </span>
     </li>
   );
@@ -73,7 +74,7 @@ export function NextSteps({ steps, caseId, canEdit, people, me, days }: { steps:
               {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           ) : <input type="hidden" name="assigned_to" value={people[0]?.id ?? me} />}
-          <Submit>Add</Submit>
+          <Submit>Add step</Submit>
         </form>
       )}
       {done.length > 0 && <details className="mt-3 text-sm"><summary className="cursor-pointer text-[13px] text-navy">Done ({done.length})</summary><ul className="mt-1 flex flex-col">{done.map(row)}</ul></details>}

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { btnSmall, formEnd } from "@/components/buttons";
 import { AppShell } from "@/components/app-shell";
 import { Flash } from "@/components/flash";
 import { Submit } from "@/components/submit";
@@ -48,7 +49,7 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
             <select name="cycle" defaultValue={cycle.slice(0, 4)} aria-label="Cycle" className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5">
               {[y + 1, y, y - 1].map((v) => <option key={v} value={v}>{label(`${v}-09-01`)}</option>)}
             </select>
-            <button className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-navy">Show</button>
+            <button className={btnSmall}>Show</button>
           </form>
         </div>
         <form action={saveTargets} className="flex flex-col gap-4">
@@ -79,7 +80,7 @@ export default async function TargetsPage({ searchParams }: { searchParams: Prom
               ))}
             </tbody>
           </table>
-          <div><Submit>Save targets</Submit></div>
+          <div className={formEnd}><Submit>Save changes</Submit></div>
         </form>
       </section>
     </AppShell>

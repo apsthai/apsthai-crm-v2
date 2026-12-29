@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { btn } from "@/components/buttons";
 
 export function MonthSelect({ value, options }: { value: string; options: { value: string; label: string }[] }) {
   const router = useRouter();
@@ -18,7 +19,7 @@ export function MonthSelect({ value, options }: { value: string; options: { valu
 export function PrintRound() {
   return (
     <button type="button" onClick={() => window.print()}
-      className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-navy hover:border-navy">
+      className={btn}>
       Print statement
     </button>
   );

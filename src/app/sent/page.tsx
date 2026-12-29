@@ -1,14 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { btnMain } from "@/components/buttons";
 import { AppShell, Card } from "@/components/app-shell";
 import { getMe, isViewer } from "@/lib/auth";
 import { todayBangkok } from "@/lib/dates";
-import { aboutCase, dueText, isOpen, type SentWork, WORK, workState } from "./shared";
+import { Flash } from "@/components/flash";
+import { aboutCase, dueText, isOpen, type SentWork, WORK, workHref, workState } from "./shared";
 
 const VIEWS = [["you", "You sent"], ["to", "Sent to you"], ["all", "Everyone"]] as const;
 
 // All the work that was sent, open first. Admin can also see everyone's.
-export default async function SentPage({ searchParams }: { searchParams: Promise<{ v?: string }> }) {
+export default async function SentPage({ searchParams }: { searchParams: Promise<{ v?: string; ok?: string }> }) {
   const { supabase: sb, me } = await getMe();
   if (isViewer(me)) redirect("/dashboard");
   const sp = await searchParams;
@@ -27,7 +29,7 @@ export default async function SentPage({ searchParams }: { searchParams: Promise
         const [state, look] = workState(w);
         const late = isOpen(w) && w.due_date < today;
         return (
-          <Link key={w.id} href={`/sent/${w.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-slate-100 py-3 text-sm last:border-0 hover:bg-slate-50">
+          <Link key={w.id} href={workHref(w.id, v)} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-slate-100 py-3 text-sm last:border-0 hover:bg-slate-50">
             <span className="min-w-0 flex-[1_1_260px]"><span className="font-medium text-slate-900">{w.title}</span>
               <span className="block text-[13px] text-slate-500">{who.get(w.from_id)} to {who.get(w.to_id)} · {aboutCase(w)}</span></span>
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${look}`}>{state}</span>
@@ -42,8 +44,9 @@ export default async function SentPage({ searchParams }: { searchParams: Promise
       <Link href="/dashboard" className="text-sm text-navy hover:underline">← Today</Link>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold text-slate-900">Sent work</h1>
-        <Link href="/sent/new" className="rounded-lg bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy-dark">+ Send work</Link>
+        <Link href="/sent/new?from=you" className={btnMain}>+ Send work</Link>
       </div>
+      <Flash ok={sp.ok} />
       <nav aria-label="Whose work" className="flex flex-wrap gap-1 self-start rounded-lg bg-slate-200 p-1 text-sm">
         {views.map(([k, l]) => <Link key={k} href={`/sent?v=${k}`} aria-current={v === k ? "page" : undefined} className={`rounded-md px-3 py-1.5 ${v === k ? "bg-white font-semibold text-slate-900 shadow-sm" : "text-slate-600 hover:text-slate-900"}`}>{l}</Link>)}
       </nav>

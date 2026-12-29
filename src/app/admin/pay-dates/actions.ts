@@ -20,5 +20,5 @@ export async function addPayMonths(fd: FormData) {
 export async function deleteLastPayMonth(fd: FormData) {
   const sb = await adminDb();
   const { error } = await sb.rpc("delete_last_pay_month", { p_month: s(fd, "month") });
-  back(here, error);
+  back(here, error, "deleted");
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { formEnd } from "@/components/buttons";
 import { CasePick, type CaseOption } from "@/components/case-pick";
 import { DatePick } from "@/components/date-pick";
 import { Field, inputCls } from "@/components/fields";
@@ -35,7 +36,7 @@ export function AddForm({ note, cases, me, today, days }: { note: boolean; cases
             </div>
           </>
         )}
-        <div className="flex items-center gap-3">{caseId ? <Submit>{note ? "Add note" : "Add task"}</Submit> : <span className="text-[13px] text-slate-500">Choose the case first.</span>}</div>
+        <div className={formEnd}>{caseId ? <Submit>{note ? "Add note" : "Add task"}</Submit> : <span className="text-[13px] text-slate-500">Choose the case first.</span>}</div>
       </form>
     </div>
   );

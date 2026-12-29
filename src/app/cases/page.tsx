@@ -1,12 +1,14 @@
 import Link from "next/link";
+import { btn, btnMain } from "@/components/buttons";
 import { AppShell } from "@/components/app-shell";
 import { AutoSubmit } from "@/components/auto-submit";
 import { inputCls } from "@/components/fields";
+import { Flash } from "@/components/flash";
 import { getMe, seesAll } from "@/lib/auth";
 import { fmtMonth, todayBangkok } from "@/lib/dates";
 import { dueText } from "../sent/shared";
 
-type Params = { scope?: string; status?: string; service?: string; intake?: string; q?: string; sort?: string; dir?: string; deleted?: string; consent?: string };
+type Params = { scope?: string; status?: string; service?: string; intake?: string; q?: string; sort?: string; dir?: string; ok?: string; consent?: string };
 const STATUS: Record<string, string[]> = {
   active: ["not_started", "in_progress"], success: ["success"], fail: ["fail"],
 };
@@ -76,11 +78,11 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
   const nextOf = (r: Row) => {
     const t = nextTask.get(r.id);
     const active = STATUS.active.includes(r.overall_status);
-    return { active, title: t?.title ?? "No open task", due: t ? dueText(t.due_date, today) : "", late: !!t && t.due_date < today };
+    return { active, title: t?.title ?? "No next step", due: t ? dueText(t.due_date, today) : "", late: !!t && t.due_date < today };
   };
 
   const link = (over: Params) => {
-    const p = new URLSearchParams(Object.entries({ ...sp, deleted: undefined, ...over }).filter(([, v]) => v) as [string, string][]);
+    const p = new URLSearchParams(Object.entries({ ...sp, ok: undefined, ...over }).filter(([, v]) => v) as [string, string][]);
     return `/cases?${p}`;
   };
   const tab = (on: boolean) => on ? "rounded-md bg-white px-3 py-1.5 font-semibold text-slate-900 shadow-sm" : "rounded-md px-3 py-1.5 text-slate-600 hover:text-slate-900";
@@ -89,9 +91,9 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
     <AppShell name={me.codename} active="/cases">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold text-slate-900">Cases</h1>
-        <Link href="/cases/new" data-edit className="rounded-lg bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy-dark">+ New case</Link>
+        <Link href="/cases/new" data-edit className={btnMain}>+ New case</Link>
       </div>
-      {sp.deleted && <p role="status" className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Case deleted.</p>}
+      <Flash ok={sp.ok} />
       {sp.consent === "no" && (
         <p className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
           Showing only students with no PDPA consent yet (yellow dot). <Link href={link({ consent: undefined })} className="font-medium text-navy hover:underline">Show all</Link>
@@ -122,7 +124,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
             <option value="">All intakes</option>
             {intakes.map((i) => <option key={i} value={i}>{fmtMonth(i)}</option>)}
           </select>
-          <button className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-navy hover:border-navy">Filter</button>
+          <button className={`${btn} self-center`}>Filter</button>
         </AutoSubmit>
       </div>
 
@@ -144,11 +146,11 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
         })}
       </div>
 
-      <section className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
+      <section className="hidden relative overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
         <table className="w-full min-w-[900px] border-collapse text-sm whitespace-nowrap">
           <thead>
             <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
-              {[["student", "Student"], ["service", "Service"], ["intake", "Intake"], ["stage", "Stage"], ["chance", "Chance"], ["staff", "Staff"], ["task", "Next task"]].map(([k, h]) => {
+              {[["student", "Student"], ["service", "Service"], ["intake", "Intake"], ["stage", "Stage"], ["chance", "Chance"], ["staff", "Staff"], ["task", "Next step"]].map(([k, h]) => {
                 const on = sort === k;
                 const next = on && dir === 1 ? "desc" : "asc";
                 return (
@@ -187,7 +189,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
           </tbody>
         </table>
       </section>
-      <p className="hidden text-[13px] text-slate-500 md:block">Click a column name to sort. By default, cases with no open task come first, then by the next task date.</p>
+      <p className="hidden text-[13px] text-slate-500 md:block">Click a column name to sort. By default, cases with no next step come first, then by the date of the next step.</p>
     </AppShell>
   );
 }

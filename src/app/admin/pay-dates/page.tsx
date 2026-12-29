@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { btn, btnSmall, formEnd } from "@/components/buttons";
 import { AppShell } from "@/components/app-shell";
 import { DatePick } from "@/components/date-pick";
 import { DeleteButton } from "@/components/delete-button";
@@ -15,7 +16,7 @@ type Payout = { recipient_type: string; pay_date: string; status: string };
 
 const th = "border-b border-slate-200 px-5 py-2.5 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase";
 const td = "border-b border-slate-100 px-5 py-3 align-top";
-const ghost = "rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy";
+const ghost = btnSmall;
 const LOOK = { Paid: "bg-emerald-50 text-emerald-700", Checked: "bg-navy-50 text-navy", "Not checked": "bg-amber-50 text-amber-800" };
 
 // When the money of each month is paid out. The rounds paid every 3 months go with the team round of their last month.
@@ -70,7 +71,7 @@ export default async function PayDatesPage({ searchParams }: { searchParams: Pro
             </form>
           )}
         </div>
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[820px] border-collapse text-sm">
             <thead><tr>{["Money in", "Check in", "Team paid", "Partners paid", "Every 3 months", ""].map((h, i) => <th key={i} className={th}>{h}</th>)}</tr></thead>
             <tbody>
@@ -89,7 +90,7 @@ export default async function PayDatesPage({ searchParams }: { searchParams: Pro
                     <td className={td}>{fmtDate(partnerDate(r))}{tag(partner)}</td>
                     <td className={td}>{q ? `${fmtMonth(q.period_start)} - ${fmtMonth(q.period_end)}` : ""}</td>
                     <td className={`${td} text-right`}>
-                      {done ? <span className="text-xs text-slate-500">Locked</span> : editing
+                      {done ? <span className="text-xs text-slate-500">Locked: round checked</span> : editing
                         ? <Link href={`/admin/pay-dates${sp.all ? "?all=1" : ""}`} scroll={false} className={ghost}>Close</Link>
                         : <Link href={`/admin/pay-dates?edit=${key}${keep}`} scroll={false} data-edit aria-label={`Edit ${fmtMonth(r.period_start)}`} className={ghost}>Edit</Link>}
                     </td>
@@ -100,7 +101,7 @@ export default async function PayDatesPage({ searchParams }: { searchParams: Pro
                         <input type="hidden" name="month" value={r.period_start} />
                         <When label="Team paid" name="team" date={r.pay_date} locked={locked(team)} />
                         <When label="Partners paid" name="partner" date={partnerDate(r)} locked={locked(partner)} />
-                        <Submit>Save</Submit>
+                        <div className={`${formEnd} ml-auto`}><Link href={`/admin/pay-dates${sp.all ? "?all=1" : ""}`} scroll={false} className={btn}>Cancel</Link><Submit>Save changes</Submit></div>
                       </form>
                       <p className="mt-3 text-[13px] text-slate-500">What is already in this round moves to the new date. Once somebody in it is checked or paid, the date is locked.</p>
                       {r === last && r.period_start > today && !team && !partner && (
