@@ -7,8 +7,10 @@ import { MonthPick } from "@/components/date-pick";
 import { EducationFields } from "@/components/education-fields";
 import { PdpaFields } from "@/components/pdpa-fields";
 import { Field, inputCls } from "@/components/fields";
+import { FindPick } from "@/components/find-pick";
 import type { LevelOpt } from "@/lib/education";
 import { Submit } from "@/components/submit";
+import { ErrorBox } from "@/components/messages";
 import { createCase, type NewCaseState } from "./actions";
 
 export type StudentOption = {
@@ -60,8 +62,7 @@ export function NewCaseForm({ students, services, channels, staff, me, thisYear,
     staff1: staff.some((x) => x.id === me.id) ? me.id : "", staff2: "",
   });
 
-  const matches = q.trim().length < 1 ? [] : students.filter((s) =>
-    [s.codename, s.nickname, s.firstname, s.lastname].some((v) => norm(v).includes(norm(q)))).slice(0, 8);
+  const options = students.map((s) => ({ id: s.id, label: `${s.codename}${s.lastname ? ` ${s.lastname}` : ""}`, sub: s.cases.length ? s.cases.join(", ") : "No case yet", search: [s.nickname, s.firstname].filter(Boolean).join(" ") }));
   const dups = mode === "new" && norm(st.firstname) ? students.filter((s) => norm(s.firstname) === norm(st.firstname)) : [];
   const staff1 = me.isAdmin ? cs.staff1 : me.id;
   const badNick = mode === "new" && BRACKETS.test(st.nickname);
@@ -81,41 +82,26 @@ export function NewCaseForm({ students, services, channels, staff, me, thisYear,
       <input type="hidden" name="student_id" value={picked?.id ?? ""} />
       <input type="hidden" name="allow_duplicate" value={allowDup ? "1" : ""} />
 
-      <Box title="1. Student" sub={mode === "pick" ? "Search first. A student can have many cases." : "Nickname and first name are required. The rest can be added later on the case page."}>
-        {mode === "pick" && picked && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-navy/30 bg-navy-50 px-4 py-3">
-            <StudentLine s={picked} />
-            <button type="button" onClick={() => setPicked(null)} className="text-sm text-navy hover:underline">Change</button>
-          </div>
-        )}
-
-        {mode === "pick" && !picked && (
-          <div className="grid gap-2">
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by nickname or name"
-              aria-label="Search student" className={inputCls} autoFocus />
-            {matches.map((s) => (
-              <button key={s.id} type="button" onClick={() => choose(s)}
-                className="flex rounded-lg border border-slate-200 px-4 py-2.5 text-left text-sm hover:border-navy hover:bg-navy-50">
-                <StudentLine s={s} />
-              </button>
-            ))}
-            {q.trim() && matches.length === 0 && <p className="text-sm text-slate-500">No student found.</p>}
-            <button type="button" onClick={() => { setMode("new"); setSt({ ...st, nickname: st.nickname || q.trim() }); }}
-              className={`${btn} justify-self-start`}>
-              + Add student
-            </button>
+      <Box title="1. Student" sub={mode === "pick" ? "Search first. A student can have many cases." : "What is marked (optional) can be added later on the case page."}>
+        {mode === "pick" && (
+          <div className="flex flex-col items-start gap-3">
+            <div className="w-full"><FindPick options={options} value={picked?.id ?? ""} label="Student" none="No student with this name." onType={setQ} autoFocus={!picked}
+              onChange={(id) => { const s = students.find((x) => x.id === id); if (s) choose(s); else setPicked(null); }} /></div>
+            {!picked && (
+              <button type="button" onClick={() => { setMode("new"); setSt({ ...st, nickname: st.nickname || q.trim() }); }} className={btn}>+ Add student</button>
+            )}
           </div>
         )}
 
         {mode === "new" && (
           <div className="grid gap-3">
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Nickname *">
+              <Field label="Nickname">
                 <input name="nickname" value={st.nickname} onChange={upd("nickname")} className={inputCls} required placeholder="e.g. Tara" aria-invalid={badNick} />
                 {badNick && <span role="alert" className="text-[13px] text-brand-red">Nickname only, no brackets. The first name is added by itself: &quot;Tara (Thongtara)&quot;.</span>}
               </Field>
-              <Field label="First name *"><input name="firstname" value={st.firstname} onChange={(e) => { upd("firstname")(e); setAllowDup(false); }} className={inputCls} required /></Field>
-              <Field label="Last name"><input name="lastname" value={st.lastname} onChange={upd("lastname")} className={inputCls} /></Field>
+              <Field label="First name"><input name="firstname" value={st.firstname} onChange={(e) => { upd("firstname")(e); setAllowDup(false); }} className={inputCls} required /></Field>
+              <Field label="Last name (optional)"><input name="lastname" value={st.lastname} onChange={upd("lastname")} className={inputCls} /></Field>
             </div>
             <div className="grid gap-3 sm:grid-cols-3">
               <Field label="Contact person">
@@ -123,8 +109,8 @@ export function NewCaseForm({ students, services, channels, staff, me, thisYear,
                   {RELATIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </Field>
-              <Field label="Phone"><input name="phone" value={st.phone} onChange={upd("phone")} className={inputCls} inputMode="tel" /></Field>
-              <Field label="LINE ID"><input name="line" value={st.line} onChange={upd("line")} className={inputCls} /></Field>
+              <Field label="Phone (optional)"><input name="phone" value={st.phone} onChange={upd("phone")} className={inputCls} inputMode="tel" /></Field>
+              <Field label="LINE ID (optional)"><input name="line" value={st.line} onChange={upd("line")} className={inputCls} /></Field>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <PdpaFields today={today} optional />
@@ -165,14 +151,14 @@ export function NewCaseForm({ students, services, channels, staff, me, thisYear,
 
       <Box title="2. Case">
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Service *">
+          <Field label="Service">
             <select name="category_id" value={cs.category_id} onChange={(e) => { updC("category_id")(e); setAllowSameCase(false); }} className={inputCls} required>
               <option value="">Choose…</option>
               {services.map((c) => <option key={c.id} value={c.id}>{c.name_en}</option>)}
             </select>
           </Field>
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="text-[13px] font-medium text-slate-600">Intake (month and year) *</span>
+            <span className="text-[13px] font-medium text-slate-600">Intake (month and year)</span>
             <MonthPick name="intake" label="Intake" value={cs.intake} onChange={(v) => { setCs({ ...cs, intake: v }); setAllowSameCase(false); }} around={thisYear} required />
           </div>
           {sameCase && (
@@ -187,13 +173,13 @@ export function NewCaseForm({ students, services, channels, staff, me, thisYear,
               </label>
             </div>
           )}
-          <Field label="Lead source">
+          <Field label="Lead source (optional)">
             <select name="lead_channel_id" value={cs.lead_channel_id} onChange={updC("lead_channel_id")} className={inputCls}>
               <option value="">-</option>
               {channels.map((c) => <option key={c.id} value={c.id}>{c.name_en}</option>)}
             </select>
           </Field>
-          <Field label="Referred by">
+          <Field label="Referred by (optional)">
             <input name="referred_by" value={cs.referred_by} onChange={updC("referred_by")} className={inputCls} />
           </Field>
           <Field label="Client (who signs up)">
@@ -202,7 +188,7 @@ export function NewCaseForm({ students, services, channels, staff, me, thisYear,
             </select>
           </Field>
           {cs.applicant !== "student" && (
-            <Field label="Client name (if known)">
+            <Field label="Client name (optional)">
               <input name="applicant_name" value={cs.applicant_name} onChange={updC("applicant_name")} className={inputCls} />
             </Field>
           )}
@@ -229,7 +215,7 @@ export function NewCaseForm({ students, services, channels, staff, me, thisYear,
         </div>
       </Box>
 
-      {state.error && <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-brand-red">Could not save: {state.error}</p>}
+      <ErrorBox>{state.error && `Could not save: ${state.error}`}</ErrorBox>
       <div className={formEnd}>
         {!ready && <span className="text-[13px] text-slate-500">Choose or add a student, a service and an intake.</span>}
         <Link href="/cases" className={btn}>Cancel</Link>

@@ -110,6 +110,13 @@ The database in Supabase was kept and is the source of truth.
 - Anything that deletes, removes or cancels goes through `DeleteButton`: it asks on the spot, "Yes, delete / No" or "Yes, <action> / No".
 - "Save changes" when editing; the action's name when adding ("Add note"). "+ New" is only for a case or an activity, "+ Add" for a row in a page.
 - After an action, redirect with a word `Flash` knows (`ok=deleted`, `ok=sent`...). Words: "Next step", "No update for 14 days", "Every 3 months", "Without VAT", "Locked: reason".
+- One edit form opens under the row that was pressed. Only Money in and Supplier bills open in the form at the top, whose heading names the item.
+- Filters use `AutoSubmit`: they apply at once, no Show button. A select inside it needs its value as `key`.
+- Marking a task as done always asks for the next step (`Ask` in `todo-list.tsx`). When something is due: `WhenPick`. A student or a case: `FindPick`. People: `PeoplePick`.
+- A field that may stay empty says "(optional)" in its label; no `*`.
+- Statuses use `Pill`: red past due, yellow waiting, blue being done, green done or paid, grey closed. Errors: `ErrorBox`, above the save button. Empty lists: `Empty`.
+- Pages that collect or pay money show 2 decimals (`baht`, `money`); Flight Deck and Targets whole baht. Numbers in summary tiles are 28px (`Tile`).
+- On a phone, a table people open often becomes cards (`md:hidden` beside `hidden md:block`). Admin tables may scroll sideways, with the name and Edit kept in sight (`components/table.ts`).
 - A wide table sits in `relative overflow-x-auto` (both), or the whole page scrolls sideways on a phone.
 
 ## Roles

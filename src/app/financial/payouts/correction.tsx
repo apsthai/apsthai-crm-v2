@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { btn, formEnd } from "@/components/buttons";
 import { Field, inputCls } from "@/components/fields";
@@ -8,6 +8,7 @@ import { DeleteButton } from "@/components/delete-button";
 import { Submit } from "@/components/submit";
 import { fmtDate } from "@/lib/dates";
 import { n2, round2 } from "@/lib/fin";
+import { ErrorBox } from "@/components/messages";
 import { deleteCorrection, saveCorrection } from "../actions";
 
 export type Fix = {
@@ -26,8 +27,11 @@ export function CorrectionForm({ fix, month, people }: { fix: Fix; month: string
   const [v, setV] = useState(fix.amount === null ? "" : n2(fix.line ? fix.paid + fix.amount : fix.amount));
   const typed = num(v);
   const diff = Number.isNaN(typed) ? 0 : round2(fix.line ? typed - fix.paid : typed);
+  // It is on the page twice (table and phone cards), one of them hidden. Bring the one in sight fully into view.
+  const box = useRef<HTMLElement>(null);
+  useEffect(() => { if (box.current?.offsetParent) box.current.scrollIntoView({ block: "nearest" }); }, []);
   return (
-    <section id="correct" className="no-print rounded-xl border-2 border-navy bg-white px-5 py-4">
+    <section ref={box} className="no-print rounded-xl border-2 border-navy bg-white px-5 py-4">
       <h2 className="text-base font-semibold text-slate-900">{fix.id ? "Change the correction" : fix.line ? "Correct an amount" : "Add a correction"}{fix.title && `: ${fix.title}`}</h2>
       <p className="mt-0.5 text-[13px] text-slate-500">
         {fix.line ? `${fix.who} got ฿${n2(fix.paid)} for this. That round stays as it is.` : "For somebody who was left out, or an amount that belongs to no line."}
@@ -57,9 +61,9 @@ export function CorrectionForm({ fix, month, people }: { fix: Fix; month: string
           {diff === 0 ? <span className="text-slate-500">{v.trim() === "" ? "Type the amount." : "Nothing to correct yet."}</span>
             : <>Next round: <b className={diff < 0 ? "text-brand-red" : "text-emerald-700"}>{diff < 0 ? "−" : "+"}฿{n2(Math.abs(diff))}</b> {diff < 0 ? "taken off" : "added"}</>}
         </p>
-        {err && <p role="alert" className="text-sm text-brand-red">{err}</p>}
+        <ErrorBox>{err}</ErrorBox>
         <div className={formEnd}>
-          <Link href={`/financial/payouts?m=${month}`} className={btn}>Cancel</Link>
+          <Link href={`/financial/payouts?m=${month}`} scroll={false} className={btn}>Cancel</Link>
           <Submit busy={busy}>{fix.id ? "Save changes" : "Save correction"}</Submit>
         </div>
       </form>

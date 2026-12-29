@@ -8,6 +8,7 @@ import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
 import { addMonths, fmtDate, fmtMonth, monthStart } from "@/lib/dates";
 import { n2, round2 } from "@/lib/fin";
+import { ErrorBox } from "@/components/messages";
 import { type PartIn, saveReceipt } from "./actions";
 import { type Kind, KINDS, OTHER, WAITING } from "./kinds";
 
@@ -168,7 +169,7 @@ export function ReceiptForm({ invoices, cases, activities, usual, last, schedule
           </Field>
         ) : <p className="text-[13px] text-slate-500">No activity is open. <Link href="/activities/new" className="text-navy underline">Add the activity</Link> first.</p>)}
         {p.kind === "activity" && p.pick !== TYPED && invoices.length > 0 && (
-          <Field label="Invoice (if one was sent)" className="max-w-xl">
+          <Field label="Invoice (optional)" className="max-w-xl">
             <select aria-label={`Invoice for the activity${label}`} value={p.inv} onChange={(e) => on(p.pick, e.target.value)} className={inputCls}>
               <option value="">No invoice</option>{invoices.map(option)}
             </select>
@@ -270,16 +271,16 @@ export function ReceiptForm({ invoices, cases, activities, usual, last, schedule
         </div>
         <Field label="Payer"><input value={payer} onChange={(e) => setPayer(e.target.value)} maxLength={200} placeholder="Name on the receipt" className={inputCls} /></Field>
         <Field label="Amount (THB incl. VAT)"><input value={amt} onChange={(e) => setAmt(e.target.value)} disabled={locked} inputMode="decimal" placeholder="0.00" className={`${inputCls} text-right disabled:bg-slate-50`} /></Field>
-        <Field label="Tax withheld (if any)"><input value={wht} onChange={(e) => setWht(e.target.value)} disabled={locked} inputMode="decimal" placeholder="0.00" className={`${inputCls} text-right disabled:bg-slate-50`} /></Field>
+        <Field label="Tax withheld (optional)"><input value={wht} onChange={(e) => setWht(e.target.value)} disabled={locked} inputMode="decimal" placeholder="0.00" className={`${inputCls} text-right disabled:bg-slate-50`} /></Field>
       </div>
       {pays && !locked && (
         <p className="rounded-lg bg-slate-50 px-3 py-2.5 text-[13px]">
           <b>Money in {fmtMonth(date)}</b>{late ? <>. That round is already checked, so this goes into the round of {fmtMonth(sched.period_start)}. </> : <>, checked in {fmtMonth(addMonths(date, 1))}. </>}{sched ? <>Team paid <b>{fmtDate(sched.pay_date)}</b>.</> : <span className="text-brand-red">No pay date is set up for this month yet.</span>}
         </p>
       )}
+      <ErrorBox>{msg}</ErrorBox>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        {msg ? <span role="alert" className="text-[13px] text-brand-red">{msg}</span>
-          : <span className="text-[13px] text-slate-500">{edit ? "The same receipt number cannot be saved twice." : "The next number is filled in. The same receipt number cannot be saved twice."}</span>}
+        <span className="text-[13px] text-slate-500">{edit ? "The same receipt number cannot be saved twice." : "The next number is filled in. The same receipt number cannot be saved twice."}</span>
         <span className="flex gap-2">
           {edit && <Link href={cancelHref} scroll={false} className={btn}>Cancel</Link>}
           <Submit busy={busy}>{edit ? "Save changes" : "Save money in"}</Submit>

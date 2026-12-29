@@ -12,7 +12,7 @@ export function SubAgentFields({ partners, defaultId, defaultPct }:
   const [pct, setPct] = useState(defaultPct != null ? String(defaultPct) : "");
   return (
     <div className="flex gap-2">
-      <Field label="Sub-agent" className="flex-1">
+      <Field label="Sub-agent (optional)" className="flex-1">
         <select name="sub_agent_id" value={id} className={inputCls} onChange={(e) => {
           setId(e.target.value);
           const p = partners.find((x) => x.id === e.target.value);

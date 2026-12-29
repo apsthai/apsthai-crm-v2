@@ -42,7 +42,7 @@ export function AddSchool({ caseId, schools, currencies, ukOnly }: { caseId: str
 
       {isNew && (
         <div className="flex w-full flex-wrap items-end gap-2 rounded-lg bg-slate-50 p-3">
-          <Field label="School name *" className="flex-[2_1_220px]"><input name="school_name" required className={inputCls} /></Field>
+          <Field label="School name" className="flex-[2_1_220px]"><input name="school_name" required className={inputCls} /></Field>
           {ukOnly ? (
             <Field label="Country" className="flex-[1_1_160px]">
               <input type="hidden" name="country" value="United Kingdom" />
@@ -50,7 +50,7 @@ export function AddSchool({ caseId, schools, currencies, ukOnly }: { caseId: str
             </Field>
           ) : (
             <>
-              <Field label="Country *" className="flex-[1_1_160px]">
+              <Field label="Country" className="flex-[1_1_160px]">
                 <select required value={country} className={inputCls}
                   onChange={(e) => { setCountry(e.target.value); if (COUNTRY_CURRENCY[e.target.value]) setCurrency(COUNTRY_CURRENCY[e.target.value]); }}>
                   <option value="" disabled>Choose…</option>
@@ -59,12 +59,12 @@ export function AddSchool({ caseId, schools, currencies, ukOnly }: { caseId: str
                 </select>
               </Field>
               {country === "__other__" && (
-                <Field label="Country name *" className="flex-[1_1_160px]"><input required value={other} onChange={(e) => setOther(e.target.value)} className={inputCls} /></Field>
+                <Field label="Country name" className="flex-[1_1_160px]"><input required value={other} onChange={(e) => setOther(e.target.value)} className={inputCls} /></Field>
               )}
               <input type="hidden" name="country" value={country === "__other__" ? other : country} />
             </>
           )}
-          <Field label="Type *" className="flex-[1_1_150px]">
+          <Field label="Type" className="flex-[1_1_150px]">
             <select name="school_type" required defaultValue="" className={inputCls}>
               <option value="" disabled>Choose…</option>
               {TYPES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -74,10 +74,10 @@ export function AddSchool({ caseId, schools, currencies, ukOnly }: { caseId: str
         </div>
       )}
 
-      <Field label="Programme" className="flex-[1_1_160px]">
+      <Field label="Programme (optional)" className="flex-[1_1_160px]">
         <input name="programme" placeholder="e.g. Year 12" className={inputCls} />
       </Field>
-      <Field label="Fee the commission is based on" className="flex-[1_1_160px]">
+      <Field label="Fee the commission is based on (optional)" className="flex-[1_1_160px]">
         <input name="fee" inputMode="decimal" placeholder="e.g. 52000" className={inputCls} />
       </Field>
       <Field label="Currency">

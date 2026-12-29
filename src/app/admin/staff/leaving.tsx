@@ -6,6 +6,7 @@ import { DatePick } from "@/components/date-pick";
 import { inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
 import { fmtDate } from "@/lib/dates";
+import { baht } from "@/lib/fin";
 import { moveOpenWork, saveLeaving } from "./staff-actions";
 
 export type LeavingInfo = {
@@ -13,7 +14,6 @@ export type LeavingInfo = {
   payouts: { id: string; pay_date: string; status: string; amount: number }[];
 };
 const ghost = btn;
-const baht = (n: number) => `฿${n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const Row = ({ a, b }: { a: string; b: React.ReactNode }) => (
   <div className="flex justify-between gap-3 border-b border-slate-100 py-2"><span>{a}</span><span className="text-right">{b}</span></div>

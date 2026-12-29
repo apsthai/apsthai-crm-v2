@@ -8,6 +8,7 @@ import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
 import { COUNTRIES, n2, round2, thaiTotals } from "@/lib/fin";
 import type { Rv } from "@/lib/fin-data";
+import { ErrorBox } from "@/components/messages";
 import { createInvoice, type InvoiceState } from "../../actions";
 
 type Payer = { id: string; name: string; kind: string; address: string | null; country: string | null; tax_id: string | null };
@@ -87,12 +88,12 @@ export function InvoiceForm({ start, others, payers, suggested, schoolName, toda
               </Field>
             </div>
             <div className="flex flex-col gap-1">
-              <Field label="Address"><textarea rows={3} value={address} onChange={(e) => setAddress(e.target.value)} className={inputCls} /></Field>
+              <Field label="Address (optional)"><textarea rows={3} value={address} onChange={(e) => setAddress(e.target.value)} className={inputCls} /></Field>
               {addrCountry
                 ? <p className="text-xs text-amber-700">The country prints from the Country box{country ? ` (${country})` : ""}. Remove &quot;{addrCountry}&quot; from the address.</p>
                 : <p className="text-xs text-slate-500">Without the country: it prints from the Country box.</p>}
             </div>
-            {thai && <Field label="Tax ID (13 digits)"><input value={taxId} onChange={(e) => setTaxId(e.target.value)} inputMode="numeric" className={inputCls} /></Field>}
+            {thai && <Field label="Tax ID, 13 digits (optional)"><input value={taxId} onChange={(e) => setTaxId(e.target.value)} inputMode="numeric" className={inputCls} /></Field>}
           </div>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2 rounded-lg bg-slate-50 px-3 py-2 text-[13px] text-slate-600">
             {country
@@ -158,7 +159,7 @@ export function InvoiceForm({ start, others, payers, suggested, schoolName, toda
         ) : (
           <div className="flex justify-between border-t border-slate-200 pt-3 text-base font-semibold"><span>TOTAL ({currency})</span><span>{n2(total)}</span></div>
         )}
-        {state.error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-brand-red">{state.error}</p>}
+        <ErrorBox>{state.error}</ErrorBox>
         <Submit name="issue" value="0" variant="ghost">Save as draft</Submit>
         <Submit name="issue" value="1">Issue invoice</Submit>
         <p className="text-xs text-slate-500">After it is issued the lines are locked. To change it, cancel the invoice and make a new one; the number is not reused.</p>

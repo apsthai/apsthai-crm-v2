@@ -24,7 +24,7 @@ export default async function NewWorkPage({ searchParams }: { searchParams: Prom
         <p className="mt-0.5 text-sm text-slate-500">To anyone in the team, also people who are not on the case.</p>
       </div>
       <Card className="w-full max-w-2xl">
-        <WorkForm work={{ id: null, caseId, noCase: false, title: "", details: "", to: "", due: addDays(today, 3) }} cases={cases} people={people.filter((p) => p.id !== me.id)} cancel={back} from={place} />
+        <WorkForm work={{ id: null, caseId, noCase: false, title: "", details: "", to: "", due: addDays(today, 3) }} cases={cases} people={people.filter((p) => p.id !== me.id)} cancel={back} from={place} today={today} />
       </Card>
     </AppShell>
   );

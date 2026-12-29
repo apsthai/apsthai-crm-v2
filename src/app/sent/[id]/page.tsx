@@ -10,6 +10,7 @@ import { Submit } from "@/components/submit";
 import { getMe, isViewer } from "@/lib/auth";
 import { caseOptions } from "@/lib/case-options";
 import { addDays, fmtDate, todayBangkok } from "@/lib/dates";
+import { Pill } from "@/components/pill";
 import { deleteWork, workStep } from "../actions";
 import { MarkSeen, ReplyForm, ReplyRow } from "../replies";
 import { aboutCase, backOf, dueText, fromOf, isOpen, type SentWork, WORK, workHref, workPeople, workState } from "../shared";
@@ -79,7 +80,7 @@ export default async function WorkPage({ params, searchParams }: { params: Promi
       {sp.edit && boss && open ? (
         <Card title="Edit work" className="w-full max-w-3xl">
           <WorkForm work={{ id, caseId: w.case_id ?? "", noCase: !w.case_id, title: w.title, details: w.details ?? "", to: gone ? "" : w.to_id, due: w.due_date }}
-            cases={await caseOptions(sb, w.case_id)} people={people.filter((p) => p.id !== w.from_id)} cancel={workHref(id, from)} from={from} />
+            cases={await caseOptions(sb, w.case_id)} people={people.filter((p) => p.id !== w.from_id)} cancel={workHref(id, from)} from={from} today={today} />
         </Card>
       ) : (
         <Card className="w-full max-w-3xl">
@@ -92,8 +93,8 @@ export default async function WorkPage({ params, searchParams }: { params: Promi
               </p>
             </div>
             <span className="flex flex-wrap gap-1.5">
-              {late && <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-semibold text-brand-red">{dueText(w.due_date, today)}</span>}
-              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${look}`}>{state}</span>
+              {late && <Pill tone="red">{dueText(w.due_date, today)}</Pill>}
+              <Pill tone={look}>{state}</Pill>
             </span>
           </div>
           {w.details && <p className="mt-3 text-sm break-words whitespace-pre-wrap text-slate-800">{w.details}</p>}

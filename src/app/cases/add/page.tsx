@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { AppShell, Card } from "@/components/app-shell";
 import { getMe, isViewer } from "@/lib/auth";
 import { caseOptions } from "@/lib/case-options";
-import { addDays, todayBangkok } from "@/lib/dates";
+import { todayBangkok } from "@/lib/dates";
 import { AddForm } from "./add-form";
 
 // From the New button: a task or a note, without opening the case first.
@@ -21,8 +21,7 @@ export default async function AddPage({ searchParams }: { searchParams: Promise<
       <Link href="/dashboard" className="text-sm text-navy hover:underline">← Today</Link>
       <h1 className="text-2xl font-semibold text-slate-900">{note ? "Note on a case" : "Task on a case"}</h1>
       <Card className="w-full max-w-2xl">
-        <AddForm key={note ? "note" : "task"} note={note} cases={cases} me={me.id} today={today}
-          days={[{ label: "In 3 days", date: addDays(today, 3) }, { label: "Tomorrow", date: addDays(today, 1) }, { label: "Next week", date: addDays(today, 7) }]} />
+        <AddForm key={note ? "note" : "task"} note={note} cases={cases} me={me.id} today={today} />
       </Card>
     </AppShell>
   );

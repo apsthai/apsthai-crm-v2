@@ -12,7 +12,9 @@ import { getMe, isViewer, seesAll } from "@/lib/auth";
 import { PdpaFields } from "@/components/pdpa-fields";
 import { pdpaByWord } from "@/lib/pdpa";
 import { addDays, fmtDate, fmtMonth, todayBangkok } from "@/lib/dates";
-import { fmtTHB } from "@/lib/money";
+import { baht, n2 } from "@/lib/fin";
+import { Empty } from "@/components/messages";
+import { Pill, TONE, type Tone } from "@/components/pill";
 import { addFeedback, updateApplication, addStaff, closeLost, endStaff, reopenCase, setResult, updateCase, updateStudent, deleteCase, savePdpa, deleteApplication } from "./actions";
 import { AddSchool } from "./add-school";
 import { ResultSelect } from "./result-select";
@@ -34,16 +36,13 @@ const CURRENCIES = ["GBP", "THB", "USD", "EUR", "AUD", "NZD", "CAD", "SGD", "CHF
 const RELATION_WORD: Record<string, string> = { mother: "Mother", father: "Father", guardian: "Guardian", student: "Student", other: "Other" };
 const APPLICANTS = [["student", "Student"], ["father", "Father"], ["mother", "Mother"], ["guardian", "Guardian"], ["other", "Other"]];
 const RESULTS = [["in_progress", "In progress"], ["offered", "Offered"], ["rejected", "Rejected"], ["withdrawn", "Withdrawn"]];
-const RESULT_LOOK: Record<string, string> = {
-  in_progress: "bg-navy-50 text-navy", offered: "bg-emerald-50 text-emerald-700", enrolled: "bg-emerald-600 text-white",
-  rejected: "bg-red-50 text-brand-red", withdrawn: "bg-slate-100 text-slate-500",
-};
+const RESULT_LOOK: Record<string, Tone> = { in_progress: "blue", offered: "green", enrolled: "green", rejected: "grey", withdrawn: "grey" };
 const headBtn = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-navy hover:border-navy";
 const menuItem = "flex min-h-10 cursor-pointer list-none items-center rounded-lg px-3 hover:bg-slate-50";
 // Opens the chat or the profile in LINE. A LINE ID is saved as typed; an official account starts with @.
 const lineLink = (v: string) => (/^https?:\/\//.test(v) ? v : `https://line.me/ti/p/${encodeURIComponent(v.trim().startsWith("@") ? v.trim() : `~${v.trim()}`)}`);
 const money = (amount: number | null, cur: string) =>
-  amount === null ? "-" : cur === "THB" ? fmtTHB(amount) : `${cur} ${Math.round(amount).toLocaleString("en-US")}`;
+  amount === null ? "-" : cur === "THB" ? baht(amount) : `${cur} ${n2(amount)}`;
 
 export default async function CasePage({ params, searchParams }: {
   params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }>;
@@ -221,9 +220,9 @@ export default async function CasePage({ params, searchParams }: {
   ].sort((a, b) => b.at.localeCompare(a.at));
   const when = (ts: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Bangkok", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ts));
 
-  const statusPill = kase.overall_status === "success" ? ["Successful", "bg-emerald-50 text-emerald-700"]
-    : kase.overall_status === "fail" ? ["Lost", "bg-red-50 text-brand-red"]
-    : kase.overall_status === "in_progress" ? ["In progress", "bg-white text-navy ring-1 ring-slate-300"] : ["Not started", "bg-white text-slate-600 ring-1 ring-slate-300"];
+  const statusPill: [string, Tone] = kase.overall_status === "success" ? ["Successful", "green"]
+    : kase.overall_status === "fail" ? ["Lost", "grey"]
+    : kase.overall_status === "in_progress" ? ["In progress", "blue"] : ["Not started", "yellow"];
   const edu0 = (edu.data ?? [])[0] as unknown as { academic_year: string; level_id: string | null; school: { name: string } | null; level: { name_en: string } | null } | undefined;
   const contactRows = (contacts.data ?? []) as { relation: string; type: string; value: string }[];
   const phone = contactRows.find((x) => x.type === "phone");
@@ -245,7 +244,7 @@ export default async function CasePage({ params, searchParams }: {
           <h1 className="text-[26px] leading-tight font-semibold break-words text-slate-900">{kase.student.codename}</h1>
           <p className="mt-0.5 text-base text-slate-600">{kase.category.name_en} · {fmtMonth(kase.intake)}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]">
-            <span className={`rounded-full px-2.5 py-0.5 font-semibold ${statusPill[1]}`}>{statusPill[0]}</span>
+            <Pill tone={statusPill[1]}>{statusPill[0]}</Pill>
             {open && <span className="text-slate-500">Chance {chance}%</span>}
             <span className="text-slate-500">Staff: {current.map((l) => who.get(l.staff_id)).join(", ") || "nobody yet"}</span>
           </div>
@@ -262,7 +261,7 @@ export default async function CasePage({ params, searchParams }: {
                   <details><summary className={`${menuItem} text-brand-red`}>Close as lost</summary>
                     <form action={closeLost} className="flex flex-col gap-2.5 px-1 pt-2 pb-1">
               <input type="hidden" name="case_id" value={id} />
-              <Field label="Why was the case lost? (required)">
+              <Field label="Why was the case lost?">
                 <textarea name="reason" required rows={3} className={inputCls} placeholder="e.g. Chose another agent, budget, did not get a place" />
               </Field>
               <div className={formEnd}><Submit variant="danger">Yes, close as lost</Submit></div>
@@ -315,8 +314,7 @@ export default async function CasePage({ params, searchParams }: {
         <div className="contents min-w-0 flex-[999_1_560px] flex-col gap-5 md:flex">
           <div data-part="work" className="flex flex-col gap-5">
           <Card title="Next steps">
-            <NextSteps steps={steps} caseId={id} canEdit={canEdit} me={me.id} people={assignable.map((x) => ({ id: x, name: who.get(x) ?? "Staff" }))}
-              days={[{ label: "In 3 days", date: addDays(today, 3) }, { label: "Tomorrow", date: addDays(today, 1) }, { label: "Next week", date: addDays(today, 7) }]} />
+            <NextSteps steps={steps} caseId={id} canEdit={canEdit} me={me.id} people={assignable.map((x) => ({ id: x, name: who.get(x) ?? "Staff" }))} today={today} student={kase.student.codename} />
           </Card>
           {isVisa && (
             <Card title="Visa fee" sub={kase.visa_fee ? undefined : "Must be chosen before the case can be approved."}>
@@ -329,7 +327,7 @@ export default async function CasePage({ params, searchParams }: {
           {!viewer && (
             <div className="md:hidden">
               <Card title="Latest note">
-                {noteRows[0] ? <><p className="text-sm break-words whitespace-pre-wrap">{noteRows[0].body}</p><p className="mt-1 text-[13px] text-slate-500">{fmtDate(noteRows[0].talked_on)} · {who.get(noteRows[0].created_by ?? "") ?? "Someone"}</p></> : <p className="text-sm text-slate-400">No notes yet.</p>}
+                {noteRows[0] ? <><p className="text-sm break-words whitespace-pre-wrap">{noteRows[0].body}</p><p className="mt-1 text-[13px] text-slate-500">{fmtDate(noteRows[0].talked_on)} · {who.get(noteRows[0].created_by ?? "") ?? "Someone"}</p></> : <Empty>No notes yet.</Empty>}
                 <button type="button" data-go="notes" className={`${btn} mt-3`}>Add or edit notes</button>
               </Card>
             </div>
@@ -351,7 +349,7 @@ export default async function CasePage({ params, searchParams }: {
           {appStages.length > 0 && (
             <Card title="Schools applied to" sub={canEdit && open ? "Each school moves through its own stages. Click a stage to update it." : undefined}>
               <div className="flex flex-col gap-3.5">
-                {appRows.length === 0 && <p className="text-sm text-slate-400">No school yet.</p>}
+                {appRows.length === 0 && <Empty>No school yet.</Empty>}
                 {appRows.map((a) => {
                   const fbs = fbRows.filter((f) => f.application_id === a.id);
                   const dim = a.result === "rejected" || a.result === "withdrawn";
@@ -370,10 +368,10 @@ export default async function CasePage({ params, searchParams }: {
                           <form action={setResult} className="flex items-center gap-1.5 self-start">
                             <input type="hidden" name="case_id" value={id} />
                             <input type="hidden" name="application_id" value={a.id} />
-                            <ResultSelect value={a.result} options={RESULTS} look={RESULT_LOOK[a.result]} />
+                            <ResultSelect value={a.result} options={RESULTS} look={TONE[RESULT_LOOK[a.result]]} />
                           </form>
                         ) : (
-                          <span className={`self-start rounded-full px-3 py-1 text-xs font-semibold ${RESULT_LOOK[a.result]}`}>{a.result === "enrolled" ? "Enrolled" : RESULTS.find((r) => r[0] === a.result)?.[1]}</span>
+                          <Pill tone={RESULT_LOOK[a.result]} className="self-start">{a.result === "enrolled" ? "Enrolled" : RESULTS.find((r) => r[0] === a.result)?.[1]}</Pill>
                         )}
                       </div>
                       <div className="mt-3 flex flex-wrap gap-1.5">
@@ -395,8 +393,8 @@ export default async function CasePage({ params, searchParams }: {
                           <form action={updateApplication} className="mt-2 flex flex-wrap items-end gap-2">
                             <input type="hidden" name="case_id" value={id} />
                             <input type="hidden" name="application_id" value={a.id} />
-                            <Field label="Programme" className="flex-[2_1_180px]"><input name="programme" defaultValue={a.programme ?? ""} className={inputCls} /></Field>
-                            <Field label="Fee the commission is based on" className="flex-[1_1_140px]"><input name="fee" inputMode="decimal" defaultValue={a.commissionable_fee ?? ""} className={inputCls} /></Field>
+                            <Field label="Programme (optional)" className="flex-[2_1_180px]"><input name="programme" defaultValue={a.programme ?? ""} className={inputCls} /></Field>
+                            <Field label="Fee the commission is based on (optional)" className="flex-[1_1_140px]"><input name="fee" inputMode="decimal" defaultValue={a.commissionable_fee ?? ""} className={inputCls} /></Field>
                             <Field label="Currency"><select name="currency" defaultValue={a.currency} className={inputCls}>{CURRENCIES.map((x) => <option key={x}>{x}</option>)}</select></Field>
                             <Submit>Save changes</Submit>
                           </form>
@@ -477,7 +475,7 @@ export default async function CasePage({ params, searchParams }: {
               <div className="mt-2 text-[13px] text-emerald-700">✓ PDPA consent · {fmtDate(kase.student.pdpa_consent_date)} · {pdpaByWord(kase.student.pdpa_consent_by)}
                 {kase.student.pdpa_consent_location ? <span className="text-slate-500"> · {kase.student.pdpa_consent_location}</span> : null}</div>
             ) : (
-              <div className="mt-2"><span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">No PDPA consent yet</span></div>
+              <div className="mt-2"><Pill tone="yellow">No PDPA consent yet</Pill></div>
             )}
             {canEditStudent && (
               <details className="mt-2 text-sm">
@@ -496,16 +494,16 @@ export default async function CasePage({ params, searchParams }: {
                 <form action={updateStudent} className="mt-3 flex flex-col gap-2.5">
                   <input type="hidden" name="case_id" value={id} />
                   <input type="hidden" name="student_id" value={kase.student.id} />
-                  <Field label="Nickname *"><input name="nickname" defaultValue={kase.student.nickname} required pattern="[^\(\)（）]*" title="Nickname only, no brackets" className={inputCls} /></Field>
-                  <Field label="First name *"><input name="firstname" defaultValue={kase.student.firstname ?? ""} required className={inputCls} /></Field>
-                  <Field label="Last name"><input name="lastname" defaultValue={kase.student.lastname ?? ""} className={inputCls} /></Field>
+                  <Field label="Nickname"><input name="nickname" defaultValue={kase.student.nickname} required pattern="[^\(\)（）]*" title="Nickname only, no brackets" className={inputCls} /></Field>
+                  <Field label="First name"><input name="firstname" defaultValue={kase.student.firstname ?? ""} required className={inputCls} /></Field>
+                  <Field label="Last name (optional)"><input name="lastname" defaultValue={kase.student.lastname ?? ""} className={inputCls} /></Field>
                   <Field label="Contact person">
                     <select name="relation" defaultValue={(phone ?? line)?.relation ?? "mother"} className={inputCls}>
                       {Object.entries(RELATION_WORD).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                     </select>
                   </Field>
-                  <Field label="Phone"><input name="phone" inputMode="tel" defaultValue={phone?.value ?? ""} className={inputCls} /></Field>
-                  <Field label="LINE ID"><input name="line" defaultValue={line?.value ?? ""} className={inputCls} /></Field>
+                  <Field label="Phone (optional)"><input name="phone" inputMode="tel" defaultValue={phone?.value ?? ""} className={inputCls} /></Field>
+                  <Field label="LINE ID (optional)"><input name="line" defaultValue={line?.value ?? ""} className={inputCls} /></Field>
                   <EducationFields schoolNames={eduLook.schoolNames} levels={eduLook.levels} listId="edit-school-names"
                     defaultSchool={edu0?.academic_year === academicYear() ? edu0?.school?.name ?? "" : ""}
                     defaultLevel={edu0?.academic_year === academicYear() ? edu0?.level_id ?? "" : ""} />
@@ -541,7 +539,7 @@ export default async function CasePage({ params, searchParams }: {
                   <input type="hidden" name="application_id" value={single.id} />
                   <input type="hidden" name="fee" value={single.commissionable_fee ?? ""} />
                   <input type="hidden" name="currency" value={single.currency} />
-                  <Field label="Programme"><input name="programme" defaultValue={single.programme ?? ""} className={inputCls} /></Field>
+                  <Field label="Programme (optional)"><input name="programme" defaultValue={single.programme ?? ""} className={inputCls} /></Field>
                   <div className={formEnd}><Submit>Save changes</Submit></div>
                 </form>
               </details>
@@ -552,7 +550,7 @@ export default async function CasePage({ params, searchParams }: {
                 <form action={updateCase} className="mt-3 flex flex-col gap-2.5">
                   <input type="hidden" name="case_id" value={id} />
                   <div className="flex flex-col gap-1"><span className="text-[13px] font-medium text-slate-600">Intake</span><MonthPick name="intake" label="Intake" defaultValue={kase.intake.slice(0, 7)} around={Number(today.slice(0, 4))} /></div>
-                  <Field label="Lead source">
+                  <Field label="Lead source (optional)">
                     <select name="lead_channel_id" defaultValue={kase.lead_channel_id ?? ""} className={inputCls}>
                       <option value="">-</option>
                       {(channels.data ?? []).map((ch) => <option key={ch.id} value={ch.id}>{ch.name_en}</option>)}
@@ -561,8 +559,8 @@ export default async function CasePage({ params, searchParams }: {
                   <Field label="Client">
                     <select name="applicant" defaultValue={kase.applicant} className={inputCls}>{APPLICANTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
                   </Field>
-                  <Field label="Client name (if not the student)"><input name="applicant_name" defaultValue={kase.applicant_name ?? ""} className={inputCls} /></Field>
-                  <Field label="Referred by"><input name="referred_by" defaultValue={kase.referred_by ?? ""} className={inputCls} /></Field>
+                  <Field label="Client name (optional)"><input name="applicant_name" defaultValue={kase.applicant_name ?? ""} className={inputCls} /></Field>
+                  <Field label="Referred by (optional)"><input name="referred_by" defaultValue={kase.referred_by ?? ""} className={inputCls} /></Field>
                   {isAdmin && (
                     <SubAgentFields partners={(partners.data ?? []) as { id: string; name: string; default_share_pct: number | null }[]}
                       defaultId={kase.sub_agent_id} defaultPct={kase.sub_agent_pct} />
@@ -606,7 +604,7 @@ export default async function CasePage({ params, searchParams }: {
                   {appRows.filter((a) => a.expected_income !== null && !["rejected", "withdrawn"].includes(a.result)).map((a) => (
                     <div key={a.id} className="flex justify-between border-b border-slate-100 py-2 text-sm"><span>{appName(a)}</span><span>{money(a.expected_income, a.currency)}</span></div>
                   ))}
-                  <div className="flex justify-between pt-2.5 text-sm font-semibold"><span>Expected × chance, incl. VAT</span><span>{fmtTHB(weightedTHB)}</span></div>
+                  <div className="flex justify-between pt-2.5 text-sm font-semibold"><span>Expected × chance, incl. VAT</span><span>{baht(weightedTHB)}</span></div>
                 </>
               ) : (
                 ((recv ?? []) as unknown as { id: string; type: string; payer_name: string | null; amount: number; currency: string; expected_date: string; status: string; school: { name: string } | null; partner: { name: string } | null; payment_lines: { amount: number }[] }[]).map((r) => (

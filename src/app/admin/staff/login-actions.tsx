@@ -4,6 +4,7 @@ import { useActionState, useState } from "react";
 import { btnSmall } from "@/components/buttons";
 import { DeleteButton } from "@/components/delete-button";
 import { Submit } from "@/components/submit";
+import { ErrorBox } from "@/components/messages";
 import { type LoginState, manageLogin } from "./actions";
 
 
@@ -38,7 +39,7 @@ export function LoginActions({ staffId, username, hasLogin, active, isMe }:
         )}
       </div>
 
-      {state.error && <p role="alert" className="text-[13px] text-brand-red">{state.error}</p>}
+      <ErrorBox>{state.error}</ErrorBox>
       {state.done && !state.password && <p role="status" className="text-[13px] text-emerald-700">{state.done}.</p>}
       {state.password && (
         <div role="status" className="w-full max-w-xs rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-left text-[13px]">

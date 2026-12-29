@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
-import { btnSmall } from "@/components/buttons";
 import { AppShell, Bar, Card, TodayTabs } from "@/components/app-shell";
 import { getMe, seesAll } from "@/lib/auth";
 import { loadCycles, type CycleData } from "@/lib/cycle-data";
 import { cycleOf, cycleStarting, daysBetween, fmtLongDate, fmtMonthShort, todayBangkok } from "@/lib/dates";
 import { fmtTHBShort } from "@/lib/money";
+import { Empty, ErrorBox } from "@/components/messages";
+import { AutoSubmit } from "@/components/auto-submit";
+import { inputCls } from "@/components/fields";
 import { FlightDeck } from "./deck";
 import { loadFlightDeck, loadOutlook } from "./flight-data";
 
@@ -53,8 +55,8 @@ const cyLabel = (y: number) => `Sep ${y} - Aug ${y + 1}`;
 function CyclePicker({ view, thisYear }: { view: string; thisYear: number }) {
   const ys = [thisYear - 1, thisYear, thisYear + 1, thisYear + 2];
   return (
-    <form action="/flight-deck" className="flex items-center gap-2 text-sm">
-      <select name="view" defaultValue={view} aria-label="Cycle" className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5">
+    <AutoSubmit action="/flight-deck" className="flex items-center gap-2 text-sm">
+      <select key={view} name="view" defaultValue={view} aria-label="Cycle" className={inputCls}>
         <optgroup label="One cycle">
           {ys.map((y) => <option key={y} value={String(y)}>{cyLabel(y)}{y === thisYear ? " (this cycle)" : ""}</option>)}
         </optgroup>
@@ -62,8 +64,7 @@ function CyclePicker({ view, thisYear }: { view: string; thisYear: number }) {
           {ys.slice(0, -1).map((y) => <option key={y} value={`${y}v${y + 1}`}>{`${y}-${String(y + 1).slice(2)} vs ${y + 1}-${String(y + 2).slice(2)}`}</option>)}
         </optgroup>
       </select>
-      <button className={btnSmall}>Show</button>
-    </form>
+    </AutoSubmit>
   );
 }
 
@@ -73,9 +74,7 @@ function AdminView({ admin, fd, cy, current }: { admin: Admin; fd: FD; cy: Cycle
   return (
     <>
       {admin.missingRate && (
-        <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-brand-red">
-          Some amounts are in a currency with no exchange rate yet, so they count as ฿0 below.
-        </p>
+        <ErrorBox>Some amounts are in a currency with no exchange rate yet, so they count as ฿0 below.</ErrorBox>
       )}
 
       <FlightDeck fd={fd} cy={cy} current={current} />
@@ -106,7 +105,7 @@ function AdminView({ admin, fd, cy, current }: { admin: Admin; fd: FD; cy: Cycle
         </Card>
 
         <Card title="Pipeline by service" sub="Active cases, value × probability, incl. VAT" className="flex-[2_1_340px]">
-          {admin.pipeline.length === 0 ? <Empty text="No active cases yet." /> : (
+          {admin.pipeline.length === 0 ? <Empty>No active cases yet.</Empty> : (
             <div className="flex flex-col gap-3">
               {admin.pipeline.map((p) => (
                 <div key={p.name} className="flex flex-col gap-1">
@@ -125,6 +124,3 @@ function AdminView({ admin, fd, cy, current }: { admin: Admin; fd: FD; cy: Cycle
   );
 }
 
-function Empty({ text }: { text: string }) {
-  return <p className="py-2 text-sm text-slate-400">{text}</p>;
-}

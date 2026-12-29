@@ -5,6 +5,7 @@ import { btn, btnSmall } from "@/components/buttons";
 import { DeleteButton } from "@/components/delete-button";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
+import { ErrorBox } from "@/components/messages";
 import { deleteReply, markSeen, saveReply } from "./actions";
 import type { From } from "./shared";
 
@@ -36,7 +37,7 @@ export function ReplyForm({ workId, from, reply, onCancel }: { workId: string; f
       <input type="hidden" name="id" value={workId} /><input type="hidden" name="from" value={from} />
       {reply && <input type="hidden" name="reply_id" value={reply.id} />}
       <Field label={reply ? "Edit your reply" : "Reply"}><textarea name="body" required rows={2} maxLength={4000} defaultValue={reply?.body} placeholder="Write a reply" className={inputCls} /></Field>
-      {err && <p role="alert" className="text-sm text-brand-red">{err}</p>}
+      <ErrorBox>{err}</ErrorBox>
       <div className="flex justify-end gap-2">
         {onCancel && <button type="button" onClick={onCancel} className={btn}>Cancel</button>}
         <Submit busy={busy}>{reply ? "Save changes" : "Reply"}</Submit>

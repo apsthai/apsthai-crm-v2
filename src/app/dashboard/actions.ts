@@ -21,8 +21,17 @@ export async function accept(id: string): Promise<string | null> {
   return error?.message ?? null;
 }
 
-export async function nextStep(caseId: string, title: string, due: string): Promise<string | null> {
+// Move a task to another day. The numbers on the page follow at once.
+export async function moveTask(id: string, due: string): Promise<string | null> {
+  const { supabase } = await getMe();
+  const r = await supabase.from("tasks").update({ due_date: due }).eq("id", id).select("id");
+  revalidatePath("/", "layout");
+  return r.error?.message ?? (r.data?.length ? null : "You are not allowed to change this");
+}
+
+// `to`: the person whose task was just done, when somebody else marks it.
+export async function nextStep(caseId: string, title: string, due: string, to?: string | null): Promise<string | null> {
   const { supabase, me } = await getMe();
   if (!title.trim()) return "Write the next step";
-  return (await supabase.from("tasks").insert({ case_id: caseId, title: title.trim(), due_date: due, assigned_to: me.id })).error?.message ?? null;
+  return (await supabase.from("tasks").insert({ case_id: caseId, title: title.trim(), due_date: due, assigned_to: to || me.id })).error?.message ?? null;
 }

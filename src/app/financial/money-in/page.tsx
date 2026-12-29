@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { btnSmall } from "@/components/buttons";
-import { AppShell } from "@/components/app-shell";
+import { AppShell, Tile } from "@/components/app-shell";
 import { DeleteButton } from "@/components/delete-button";
 import { Flash } from "@/components/flash";
 import { getMe, seesAll } from "@/lib/auth";
@@ -30,7 +30,6 @@ type CaseRow = {
 
 const INV = `id, invoice_no, status, currency, wht_pct, bill_to_name, invoice_lines(receivable_id, amount, created_at,
   rv:receivables(kase:cases(student:students(codename)), payment_lines(amount)))`;
-const tile = "flex min-w-0 flex-col gap-1 rounded-xl border border-slate-200 bg-white px-[18px] py-4";
 const th = "border-b border-slate-200 px-4 py-2.5 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase";
 const td = "border-b border-slate-100 px-4 py-3 align-top";
 const gross = (p: PartRow) => Number(p.received_thb) + Number(p.wht_thb);
@@ -143,11 +142,11 @@ export default async function MoneyInPage({ searchParams }: { searchParams: Prom
         <ReceiptMonth value={month.slice(0, 7)} options={months.map((m) => ({ value: m.slice(0, 7), label: fmtMonth(m) }))} />
         <span className="text-[13px] text-slate-500">The month is the receipt date.</span>
       </div>
-      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        <div className={tile}><span className="text-[13px] text-slate-500">Receipts</span><span className="text-2xl font-semibold text-slate-900">{receipts.length}</span><span className="text-[13px] text-slate-500">Compare with the old website at month end</span></div>
-        <div className={tile}><span className="text-[13px] text-slate-500">Total incl. VAT</span><span className="text-2xl font-semibold text-slate-900">฿{n2(total)}</span><span className="text-[13px] text-slate-500">฿{n2(net)} without VAT</span></div>
-        <div className={tile}><span className="text-[13px] text-slate-500">Missing numbers</span><span className={`text-2xl font-semibold ${missing.length ? "text-amber-800" : "text-slate-900"}`}>{missing.length}</span><span className="text-[13px] break-words text-slate-500">{missing.length ? missing.slice(0, 3).join(", ") + (missing.length > 3 ? "..." : "") : "None"}</span></div>
-        <div className={tile}><span className="text-[13px] text-slate-500">Waiting for a case</span><span className={`text-2xl font-semibold ${waits ? "text-amber-800" : "text-slate-900"}`}>{waits}</span><span className="text-[13px] text-slate-500">Income counts, commission does not yet</span></div>
+      <div className="flex flex-wrap gap-3">
+        <Tile label="Receipts" value={String(receipts.length)} sub="Compare with the old website at month end" />
+        <Tile label="Total incl. VAT" value={`฿${n2(total)}`} sub={`฿${n2(net)} without VAT`} />
+        <Tile label="Missing numbers" value={String(missing.length)} tone={missing.length ? "yellow" : "ink"} sub={missing.length ? missing.slice(0, 3).join(", ") + (missing.length > 3 ? "..." : "") : "None"} />
+        <Tile label="Waiting for a case" value={String(waits)} tone={waits ? "yellow" : "ink"} sub="Income counts, commission does not yet" />
       </div>
 
       <div className="flex flex-wrap items-start gap-5">

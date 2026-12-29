@@ -5,6 +5,8 @@ import { btn, btnSmall, formEnd } from "@/components/buttons";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
 import { DeleteButton } from "@/components/delete-button";
+import { Pill } from "@/components/pill";
+import { rowForm, stickyEdit, stickyName } from "@/components/table";
 import { addService, deleteService, deleteStage, moveService, moveStage, saveService } from "./actions";
 
 type Stage = { id: string; name_en: string; sort_order: number; level: string; milestone: string; probability_pct: number; editable_by_team_id: string | null; active: boolean; canDelete?: boolean };
@@ -26,9 +28,9 @@ export function ServicesTable({ rows, open, teams }: { rows: ServiceRow[]; open:
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[860px] border-collapse text-sm">
           <thead>
-            <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
+            <tr className="bg-white text-left text-xs tracking-wide text-slate-500 uppercase">
               {["Order", "Service", "Points", "Estimated value (THB)", "Stages", "Cases", "Status", ""].map((h, i) => (
-                <th key={i} className={`border-b border-slate-200 px-4 py-2.5 font-semibold ${[2, 3, 5].includes(i) ? "text-right" : ""}`}>{h}</th>
+                <th key={i} className={`border-b border-slate-200 px-4 py-2.5 font-semibold ${[2, 3, 5].includes(i) ? "text-right" : i === 1 ? stickyName : i === 7 ? stickyEdit : ""}`}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -37,7 +39,7 @@ export function ServicesTable({ rows, open, teams }: { rows: ServiceRow[]; open:
               const isOpen = editing === r.id;
               const shown = r.stages.filter((x) => x.active).length;
               return [
-                <tr key={r.id} className={isOpen ? "bg-slate-50" : r.active ? "" : "text-slate-400"}>
+                <tr key={r.id} className={isOpen ? "bg-slate-50" : r.active ? "bg-white" : "bg-white text-slate-500"}>
                   <td className="border-b border-slate-100 px-4 py-2.5">
                     <form action={moveService} className="flex gap-1">
                       <input type="hidden" name="id" value={r.id} />
@@ -45,9 +47,9 @@ export function ServicesTable({ rows, open, teams }: { rows: ServiceRow[]; open:
                       <button name="dir" value="down" disabled={i === rows.length - 1} aria-label={`Move ${r.name_en} down`} className={arrow}>▼</button>
                     </form>
                   </td>
-                  <td className="border-b border-slate-100 px-4 py-2.5">
+                  <td className={`border-b border-slate-100 px-4 py-2.5 ${stickyName}`}>
                     <span className={`font-medium ${r.active ? "text-slate-900" : ""}`}>{r.name_en}</span>
-                    {r.in_house && <span className="ml-1.5 rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-semibold text-navy">In-house</span>}
+                    {r.in_house && <Pill tone="blue" className="ml-1.5">In-house</Pill>}
                     {r.name_th && <div className="text-xs text-slate-500">{r.name_th}</div>}
                   </td>
                   <td className="border-b border-slate-100 px-4 py-2.5 text-right">{r.points ?? "-"}</td>
@@ -55,9 +57,9 @@ export function ServicesTable({ rows, open, teams }: { rows: ServiceRow[]; open:
                   <td className="border-b border-slate-100 px-4 py-2.5">{shown} {shown === 1 ? "stage" : "stages"}</td>
                   <td className="border-b border-slate-100 px-4 py-2.5 text-right">{r.cases}</td>
                   <td className="border-b border-slate-100 px-4 py-2.5">
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${r.active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}>{r.active ? "Shown" : "Hidden"}</span>
+                    <Pill tone={r.active ? "green" : "grey"}>{r.active ? "Shown" : "Hidden"}</Pill>
                   </td>
-                  <td className="border-b border-slate-100 px-4 py-2.5 text-right">
+                  <td className={`border-b border-slate-100 px-4 py-2.5 text-right ${stickyEdit}`}>
                     <button type="button" onClick={() => setEditing(isOpen ? null : r.id)} aria-expanded={isOpen}
                       className={btnSmall}>{isOpen ? "Close" : "Edit"}</button>
                   </td>
@@ -65,7 +67,7 @@ export function ServicesTable({ rows, open, teams }: { rows: ServiceRow[]; open:
                 isOpen && (
                   <tr key={`${r.id}-edit`} className="bg-slate-50">
                     <td colSpan={8} className="border-b border-slate-200 px-4 pt-1 pb-4">
-                      <EditService key={JSON.stringify(r)} row={r} teams={teams} onClose={() => setEditing(null)} />
+                      <div className={rowForm}><EditService key={JSON.stringify(r)} row={r} teams={teams} onClose={() => setEditing(null)} /></div>
                     </td>
                   </tr>
                 ),
@@ -86,10 +88,10 @@ function EditService({ row, teams, onClose }: { row: ServiceRow; teams: { id: st
       <input type="hidden" name="id" value={row.id} />
       <input type="hidden" name="stages" value={row.stages.map((x) => x.id).join(",")} />
       <div className="grid gap-3 sm:grid-cols-6">
-        <Field label="Name (English)" className="sm:col-span-2"><input name="name_en" defaultValue={row.name_en} required className={inputCls} /></Field>
-        <Field label="Name (Thai)" className="sm:col-span-2"><input name="name_th" defaultValue={row.name_th ?? ""} className={inputCls} /></Field>
-        <Field label="Points"><input name="points" defaultValue={row.points ?? ""} inputMode="decimal" className={`${inputCls} text-right`} /></Field>
-        <Field label="Est. value (THB)"><input name="estimated_value_thb" defaultValue={row.estimated_value_thb ?? ""} inputMode="decimal" className={`${inputCls} text-right`} /></Field>
+        <Field label="English name" className="sm:col-span-2"><input name="name_en" defaultValue={row.name_en} required className={inputCls} /></Field>
+        <Field label="Thai name (optional)" className="sm:col-span-2"><input name="name_th" defaultValue={row.name_th ?? ""} className={inputCls} /></Field>
+        <Field label="Points (optional)"><input name="points" defaultValue={row.points ?? ""} inputMode="decimal" className={`${inputCls} text-right`} /></Field>
+        <Field label="Value in THB (optional)"><input name="estimated_value_thb" defaultValue={row.estimated_value_thb ?? ""} inputMode="decimal" className={`${inputCls} text-right`} /></Field>
         <Field label="In-house">
           <select name="in_house" defaultValue={row.in_house ? "yes" : "no"} className={inputCls}><option value="no">No</option><option value="yes">Yes (APSthai&apos;s own)</option></select>
         </Field>
@@ -107,22 +109,22 @@ function EditService({ row, teams, onClose }: { row: ServiceRow; teams: { id: st
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[760px] border-collapse text-sm">
           <thead>
-            <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
+            <tr className="bg-white text-left text-xs tracking-wide text-slate-500 uppercase">
               {["Order", "Stage", "Chance of closing", "Per", "Success", "Also updated by", "Shown", ""].map((h, i) => (
-                <th key={i} className="border-b border-slate-200 px-2 py-2 font-semibold">{h}</th>
+                <th key={i} className={`border-b border-slate-200 px-2 py-2 font-semibold ${i === 1 ? stickyName : i === 7 ? stickyEdit : ""}`}>{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {row.stages.map((x, i) => (
-              <tr key={x.id} className={x.active ? "" : "text-slate-400"}>
+              <tr key={x.id} className={x.active ? "bg-white" : "bg-white text-slate-500"}>
                 <td className="border-b border-slate-100 px-2 py-2">
                   <span className="flex gap-1">
                     <button formAction={moveStage.bind(null, `${x.id}:up`)} disabled={i === 0} aria-label={`Move ${x.name_en} up`} className={arrow}>▲</button>
                     <button formAction={moveStage.bind(null, `${x.id}:down`)} disabled={i === row.stages.length - 1} aria-label={`Move ${x.name_en} down`} className={arrow}>▼</button>
                   </span>
                 </td>
-                <td className="border-b border-slate-100 px-2 py-2"><input name={`name_${x.id}`} defaultValue={x.name_en} className={`${sel} w-44`} /></td>
+                <td className={`border-b border-slate-100 px-2 py-2 ${stickyName}`}><input name={`name_${x.id}`} defaultValue={x.name_en} className={`${sel} w-32 sm:w-44`} /></td>
                 <td className="border-b border-slate-100 px-2 py-2">
                   <input name={`prob_${x.id}`} defaultValue={Number(x.probability_pct)} inputMode="decimal" className={`${sel} w-20 text-right`} /> %
                 </td>
@@ -139,7 +141,7 @@ function EditService({ row, teams, onClose }: { row: ServiceRow; teams: { id: st
                 <td className="border-b border-slate-100 px-2 py-2">
                   <input type="checkbox" name={`shown_${x.id}`} value="1" defaultChecked={x.active} aria-label={`Show ${x.name_en}`} className="size-4 accent-navy" />
                 </td>
-                <td className="border-b border-slate-100 px-2 py-2 text-right">
+                <td className={`border-b border-slate-100 px-2 py-2 text-right ${stickyEdit}`}>
                   {x.canDelete && <DeleteButton inForm small action={deleteStage.bind(null, x.id)} question={`Delete ${x.name_en}?`} />}
                 </td>
               </tr>
@@ -174,10 +176,10 @@ export function AddService({ services }: { services: { id: string; name: string 
         and which schools offer it in Schools &amp; rates.
       </p>
       <form action={addService} className="mt-3 grid gap-3 sm:grid-cols-6">
-        <Field label="Name (English)" className="sm:col-span-2"><input name="name_en" required className={inputCls} /></Field>
-        <Field label="Name (Thai)" className="sm:col-span-2"><input name="name_th" className={inputCls} /></Field>
-        <Field label="Points"><input name="points" inputMode="decimal" className={`${inputCls} text-right`} /></Field>
-        <Field label="Est. value (THB)"><input name="estimated_value_thb" inputMode="decimal" className={`${inputCls} text-right`} /></Field>
+        <Field label="English name" className="sm:col-span-2"><input name="name_en" required className={inputCls} /></Field>
+        <Field label="Thai name (optional)" className="sm:col-span-2"><input name="name_th" className={inputCls} /></Field>
+        <Field label="Points (optional)"><input name="points" inputMode="decimal" className={`${inputCls} text-right`} /></Field>
+        <Field label="Value in THB (optional)"><input name="estimated_value_thb" inputMode="decimal" className={`${inputCls} text-right`} /></Field>
         <Field label="Copy stages from" className="sm:col-span-2">
           <select name="copy_from" defaultValue={services[0]?.id ?? ""} className={inputCls}>
             <option value="">No stages yet</option>

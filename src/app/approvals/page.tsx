@@ -8,6 +8,7 @@ import { Submit } from "@/components/submit";
 import { getMe, seesAll } from "@/lib/auth";
 import { addDays, fmtDate, fmtMonth, todayBangkok } from "@/lib/dates";
 import { UndoButton } from "@/components/undo-success";
+import { Empty } from "@/components/messages";
 import { approve, reject } from "./actions";
 
 type Item = {
@@ -55,7 +56,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
       <Flash ok={sp.ok} err={sp.err} />
 
       <Card title={`Waiting for approval (${items.length})`} sub="Approving makes the case Successful, gives the points to its staff and sets the amounts to collect from the contract.">
-        {items.length === 0 && <p className="py-2 text-sm text-slate-400">Nothing waiting.</p>}
+        {items.length === 0 && <Empty>Nothing waiting.</Empty>}
         <div className="flex flex-col">
           {items.map((i) => {
             const missing = missingFee(i);
@@ -82,7 +83,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
                     <summary className={btnRed}>Reject</summary>
                     <form action={reject} className="absolute right-0 z-20 mt-2 flex w-72 flex-col gap-2 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
                       <input type="hidden" name="id" value={i.id} />
-                      <label className="flex flex-col gap-1 text-[13px] font-medium text-slate-600">Why? (required, the staff will see this)
+                      <label className="flex flex-col gap-1 text-[13px] font-medium text-slate-600">Why? The staff will see this
                         <textarea name="reason" required rows={3} className={inputCls} />
                       </label>
                       <div className={formEnd}><Submit variant="danger">Yes, reject</Submit></div>
@@ -96,7 +97,7 @@ export default async function ApprovalsPage({ searchParams }: { searchParams: Pr
       </Card>
 
       <Card title="Approved in the last 30 days" sub="Undo puts the case back in progress, removes its points and cancels amounts not yet invoiced. Older cases can be undone from their case page.">
-        {done.length === 0 && <p className="py-2 text-sm text-slate-400">None.</p>}
+        {done.length === 0 && <Empty>None.</Empty>}
         <div className="flex flex-col">
           {done.map((i) => (
             <div key={i.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-3 last:border-0">

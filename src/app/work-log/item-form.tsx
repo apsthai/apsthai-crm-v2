@@ -2,10 +2,12 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
-import { btn } from "@/components/buttons";
+import { btn, formEnd } from "@/components/buttons";
 import { DatePick } from "@/components/date-pick";
 import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
+import { ErrorBox } from "@/components/messages";
+import { PeoplePick } from "@/components/people-pick";
 import { saveItem } from "./actions";
 
 export type FormType = {
@@ -30,7 +32,6 @@ export function ItemForm({ type, item, date: date0, staff, admin, cancelHref }: 
   // The team picks from the usual people, and anybody admin already put on the item. Only admin adds somebody else.
   const shown = staff.filter((p) => all || type.usual.includes(p.id) || item?.staff.includes(p.id) || who.includes(p.id));
   const split = who.length > 1 ? `split equally by ${who.length}` : who.length ? "1 person" : "nobody yet";
-  const toggle = (id: string) => setWho(who.includes(id) ? who.filter((x) => x !== id) : [...who, id]);
 
   // Sent by hand: React clears a form after its action, which would blank the date boxes when there is an error to fix.
   const send = (e: React.FormEvent<HTMLFormElement>) => {
@@ -61,24 +62,18 @@ export function ItemForm({ type, item, date: date0, staff, admin, cancelHref }: 
         )}
         <div className="flex flex-col gap-1"><span className="text-[13px] font-medium text-slate-600">THB each</span><span className="py-2 text-sm font-semibold">{rate ?? "Not set"}</span></div>
       </div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <fieldset className="min-w-0">
-          <legend className="mb-1.5 text-[13px] font-medium text-slate-600">Who receives it: {split}</legend>
-          <div className="flex flex-wrap items-center gap-2">
-            {shown.map((p) => (
-              <label key={p.id} className="flex min-h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm">
-                <input type="checkbox" name="staff" value={p.id} checked={who.includes(p.id)} onChange={() => toggle(p.id)} className="size-4" />{p.codename}
-              </label>
-            ))}
-            {admin && <button type="button" data-edit onClick={() => setAll(!all)} className={btn}>{all ? "Show fewer" : "+ Someone else"}</button>}
-          </div>
-        </fieldset>
-        <span className="flex gap-2">
-          {item && <Link href={cancelHref} scroll={false} className={btn}>Cancel</Link>}
-          <Submit busy={busy}>{item ? "Save changes" : "Add item"}</Submit>
-        </span>
+      <fieldset className="min-w-0">
+        <legend className="mb-1.5 text-[13px] font-medium text-slate-600">Who receives it: {split}</legend>
+        <div className="flex flex-wrap items-center gap-2">
+          <PeoplePick people={shown} value={who} onChange={setWho} name="staff" />
+          {admin && <button type="button" data-edit onClick={() => setAll(!all)} className={btn}>{all ? "Show fewer" : "+ Someone else"}</button>}
+        </div>
+      </fieldset>
+      <ErrorBox>{error}</ErrorBox>
+      <div className={formEnd}>
+        {item && <Link href={cancelHref} scroll={false} className={btn}>Cancel</Link>}
+        <Submit busy={busy}>{item ? "Save changes" : "Add item"}</Submit>
       </div>
-      {error && <p role="alert" className="text-[13px] text-brand-red">{error}</p>}
     </form>
   );
 }

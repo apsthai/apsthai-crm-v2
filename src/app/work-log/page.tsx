@@ -5,6 +5,7 @@ import { DeleteButton } from "@/components/delete-button";
 import { Flash } from "@/components/flash";
 import { getMe, isViewer, notLeft, seesAll } from "@/lib/auth";
 import { addMonths, fmtDate, fmtMonth, todayBangkok } from "@/lib/dates";
+import { baht } from "@/lib/fin";
 import { deleteItem } from "./actions";
 import { ItemForm, type FormType } from "./item-form";
 import { PeriodSelect } from "./period-select";
@@ -19,7 +20,6 @@ type Item = {
 };
 type Period = { period_start: string; period_end: string; pay_date: string };
 
-const baht = (n: number) => `฿${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
 const cap = (t: string) => t[0].toUpperCase() + t.slice(1);
 const tile = "flex min-w-0 flex-col gap-1 rounded-xl border border-slate-200 bg-white px-[18px] py-4";
@@ -89,6 +89,12 @@ export default async function WorkLogPage({ searchParams }: { searchParams: Prom
     ...(editing?.people ?? []).filter((p) => !staffIds.has(p.staff_id)).map((p) => ({ id: p.staff_id, codename: p.staff.codename }))];
   const newDate = inP(period, start) ? start : period.period_end < start ? period.period_end : period.period_start;
 
+  const itemForm = (i?: Item) => (
+    <ItemForm key={i ? i.id : `${t.id}${period.period_start}${items.length}`} type={formType} date={newDate} staff={formStaff} admin={admin} cancelHref={here}
+      item={i && { id: i.id, name: nameOf(i), date: i.date, link: i.link, title: i.title, qty: i.qty, rate: Number(i.rate), staff: i.people.map((p) => p.staff_id) }} />
+  );
+  const formNote = <p className="text-[13px] text-slate-500">{t.has_link ? "The same link cannot be added twice. " : ""}The amount is split equally between the people ticked.</p>;
+
   return (
     <AppShell active="/work-log">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -105,14 +111,11 @@ export default async function WorkLogPage({ searchParams }: { searchParams: Prom
       </div>
       <Flash ok={sp.ok} err={sp.err} />
 
-      {!isViewer(me) && (editing || (!off && (admin || !t.admin_only))) && (
-        <section id="form" className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5">
-          <h2 className="text-base font-semibold text-slate-900">{editing ? `Edit: ${nameOf(editing)}, ${fmtDate(editing.date)}` : `Add to ${t.name}`}</h2>
-          <ItemForm key={editing ? editing.id : `${t.id}${period.period_start}${items.length}`} type={formType} date={newDate} staff={formStaff} admin={admin} cancelHref={here}
-            item={editing && { id: editing.id, name: nameOf(editing), date: editing.date, link: editing.link, title: editing.title, qty: editing.qty, rate: Number(editing.rate), staff: editing.people.map((p) => p.staff_id) }} />
-          <p className="text-[13px] text-slate-500">
-            {t.has_link ? "The same link cannot be added twice. " : ""}The amount is split equally between the people ticked.
-          </p>
+      {!isViewer(me) && !off && (admin || !t.admin_only) && (
+        <section className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5">
+          <h2 className="text-base font-semibold text-slate-900">Add to {t.name}</h2>
+          {itemForm()}
+          {formNote}
         </section>
       )}
       {off && <p className="rounded-lg bg-slate-100 px-4 py-3 text-sm text-slate-600">{t.name} is switched off from {fmtDate(t.off_from)}. Its items and payouts stay.</p>}
@@ -122,12 +125,12 @@ export default async function WorkLogPage({ searchParams }: { searchParams: Prom
       <div className="grid gap-3 md:grid-cols-3">
         <div className={tile}>
           <span className="text-[13px] text-slate-500">{cap(t.unit)}s</span>
-          <span className="text-2xl font-semibold text-slate-900">{count}</span>
+          <span className="text-[28px] leading-tight font-semibold text-slate-900">{count}</span>
           {usualRate !== undefined && <span className="text-[13px] text-slate-500">Usual rate {baht(Number(usualRate))} each</span>}
         </div>
         <div className={tile}>
           <span className="text-[13px] text-slate-500">Total before WHT</span>
-          <span className="text-2xl font-semibold text-slate-900">{baht(total)}</span>
+          <span className="text-[28px] leading-tight font-semibold text-slate-900">{baht(total)}</span>
           <span className="text-[13px] text-slate-500">Paid {fmtDate(period.pay_date)}, checked in early {fmtMonth(addMonths(period.pay_date, -1))}</span>
         </div>
         <div className={tile}>
@@ -146,11 +149,11 @@ export default async function WorkLogPage({ searchParams }: { searchParams: Prom
                 const who = i.people.map((p) => p.staff.codename).join(", ") + (i.people.length > 2 ? ` (${i.people.length})` : "");
                 const buttons = r?.locked ? <span className="text-xs text-slate-500">Locked: round checked</span> : canChange(i) && (
                 <span className="inline-flex flex-wrap gap-1.5 sm:justify-end">
-                  <Link href={`${here}&edit=${i.id}#form`} data-edit aria-label={`Edit ${nameOf(i)}`} className={btnSmall}>Edit</Link>
+                  <Link href={`${here}&edit=${i.id}`} scroll={false} data-edit aria-label={`Edit ${nameOf(i)}`} className={btnSmall}>Edit</Link>
                   <DeleteButton small action={deleteItem} fields={{ id: i.id, type: t.id, p: period.period_start }} question="Delete this?" />
                 </span>
               );
-                return (
+                return [
                   <tr key={i.id} className={editing?.id === i.id ? "bg-navy-50" : ""}>
                     <td className={`${td} whitespace-nowrap`}>{fmtDate(i.date)}</td>
                     <td className={`${td} max-w-72 break-words`}>
@@ -163,8 +166,13 @@ export default async function WorkLogPage({ searchParams }: { searchParams: Prom
                     <td className={`${td} hidden sm:table-cell`}>{who}</td>
                     <td className={`${td} hidden text-right font-medium sm:table-cell`}>{baht(i.qty * Number(i.rate))}</td>
                     <td className={`${td} hidden text-right sm:table-cell`}>{buttons}</td>
-                  </tr>
-                );
+                  </tr>,
+                  editing?.id === i.id && (
+                    <tr key={`${i.id}-e`}><td colSpan={5} className="border-b border-slate-200 bg-slate-50 px-4 py-4">
+                      <div className="flex flex-col gap-4"><h3 className="text-sm font-semibold text-slate-900">Edit: {nameOf(i)}, {fmtDate(i.date)}</h3>{itemForm(i)}{formNote}</div>
+                    </td></tr>
+                  ),
+                ];
               })}
               {!items.length && <tr><td colSpan={5} className={`${td} text-slate-500`}>Nothing in {label(period)} yet.</td></tr>}
             </tbody>

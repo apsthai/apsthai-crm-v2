@@ -2,8 +2,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import Link from "next/link";
 import { Card } from "@/components/app-shell";
 import { fmtDate, fmtMonth } from "@/lib/dates";
-import { n2 } from "@/lib/fin";
-import { fmtTHB } from "@/lib/money";
+import { baht, n2 } from "@/lib/fin";
+import { Pill } from "@/components/pill";
 
 type Row = { receipt_no: string | null; date: string; amount: number; without_vat: number; pay_date: string | null; paid: boolean | null };
 export type Visa = { rows: Row[]; price: number | null; team: number | null };
@@ -27,7 +27,7 @@ const head = "border-b border-slate-200 py-2 pr-3 text-xs font-semibold tracking
 
 export function VisaMoney({ rows, caseId, isAdmin }: { rows: Row[]; caseId: string; isAdmin: boolean }) {
   return (
-    <Card title="Money in" right={<span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${rows.length ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>{rows.length ? "Paid" : "Not paid yet"}</span>}>
+    <Card title="Money in" right={<Pill tone={rows.length ? "green" : "yellow"}>{rows.length ? "Paid" : "Not paid yet"}</Pill>}>
       {rows.length > 0 && (
         <div className="mb-3 relative overflow-x-auto">
           <table className="w-full border-collapse text-sm">
@@ -57,7 +57,7 @@ export function VisaPayout({ free, visa, staff }: { free: boolean; visa: Visa; s
     <Card title="Team payout">
       {free ? <p className="text-[13px] text-slate-500">Free case: no payout.</p> : visa.team === null ? <p className="text-[13px] text-slate-500">No rate is set for this intake.</p> : (
         <>
-          {row("Per case", fmtTHB(visa.team))}
+          {row("Per case", baht(visa.team))}
           {staff.map((s) => row(s, `฿${n2(visa.team! / staff.length)}`))}
           {first && row("Counts in", fmtMonth(first.date))}
           {first?.pay_date && row(first.paid ? "Paid" : "Paid on", <strong>{fmtDate(first.pay_date)}</strong>)}

@@ -7,6 +7,8 @@ import { Field, inputCls } from "@/components/fields";
 import { Submit } from "@/components/submit";
 import { fmtMonth } from "@/lib/dates";
 import { DeleteButton } from "@/components/delete-button";
+import { baht } from "@/lib/fin";
+import { rowForm, stickyEdit, stickyName } from "@/components/table";
 import { addRule, deleteRule } from "./actions";
 
 export type RuleRow = { id: string; category_id: string; revenue_type: string; method: string; value: number | null; recipient: string;
@@ -22,7 +24,7 @@ export function RulesTable({ rules, categories, teams, stages, thisYear }:
   const teamName = (id: string | null) => teams.find((t) => t.id === id)?.name ?? "";
   const stageName = (id: string | null) => stages.find((t) => t.id === id)?.name_en ?? "";
   const gets = (r: RuleRow) => r.method === "percent" ? `${Number(r.value)}% of money in without VAT`
-    : r.method === "fixed_per_case" ? `฿${Number(r.value).toLocaleString("en-US")} per case` : "Admin enters it";
+    : r.method === "fixed_per_case" ? `${baht(Number(r.value))} per case` : "Admin enters it";
   const who = (r: RuleRow) => r.recipient === "team" ? `Team ${teamName(r.team_id)}` : "Staff on the case";
   const when = (r: RuleRow) => r.count_when === "payment" ? "When money comes in" : `When ${stageName(r.count_stage_id)} is done`;
 
@@ -43,9 +45,9 @@ export function RulesTable({ rules, categories, teams, stages, thisYear }:
       <div className="relative overflow-x-auto">
         <table className="w-full min-w-[900px] border-collapse text-sm">
           <thead>
-            <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
+            <tr className="bg-white text-left text-xs tracking-wide text-slate-500 uppercase">
               {["Service", "Money", "Team gets", "Who", "Counted", "Paid", "From intake", ""].map((h, i) => (
-                <th key={i} className="border-b border-slate-200 px-4 py-2.5 font-semibold">{h}</th>
+                <th key={i} className={`border-b border-slate-200 px-4 py-2.5 font-semibold ${i === 0 ? stickyName : i === 7 ? stickyEdit : ""}`}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -59,22 +61,22 @@ export function RulesTable({ rules, categories, teams, stages, thisYear }:
               return (
                 <Fragment key={c.id}>
                   {list.length === 0 && (
-                    <tr><td className="border-b border-slate-100 px-4 py-2.5 font-medium">{c.name_en}</td>
-                      <td colSpan={6} className="border-b border-slate-100 px-4 py-2.5 text-slate-400">No rule: no team commission</td>
-                      <td className="border-b border-slate-100 px-4 py-2.5 text-right"><NewBtn open={isOpen} onClick={() => setOpen(isOpen ? null : c.id)} /></td></tr>
+                    <tr className="bg-white"><td className={`border-b border-slate-100 px-4 py-2.5 font-medium ${stickyName}`}>{c.name_en}</td>
+                      <td colSpan={6} className="border-b border-slate-100 px-4 py-2.5 text-slate-500">No rule: no team commission</td>
+                      <td className={`border-b border-slate-100 px-4 py-2.5 text-right ${stickyEdit}`}><NewBtn open={isOpen} onClick={() => setOpen(isOpen ? null : c.id)} /></td></tr>
                   )}
                   {list.map((r, i) => {
                     const old = mine.findIndex((x) => x.revenue_type === r.revenue_type) !== mine.indexOf(r);
                     return (
-                      <tr key={r.id} className={old ? "text-slate-400" : ""}>
-                        <td className="border-b border-slate-100 px-4 py-2.5 font-medium">{i === 0 ? <span className={old ? "" : "text-slate-900"}>{c.name_en}{!c.active && " (hidden)"}</span> : ""}</td>
+                      <tr key={r.id} className={old ? "bg-white text-slate-500" : "bg-white"}>
+                        <td className={`border-b border-slate-100 px-4 py-2.5 font-medium ${stickyName}`}>{i === 0 ? <span className={old ? "" : "text-slate-900"}>{c.name_en}{!c.active && " (hidden)"}</span> : ""}</td>
                         <td className="border-b border-slate-100 px-4 py-2.5">{REV[r.revenue_type]}{old && " (older)"}</td>
                         <td className="border-b border-slate-100 px-4 py-2.5">{gets(r)}</td>
                         <td className="border-b border-slate-100 px-4 py-2.5">{who(r)}</td>
                         <td className="border-b border-slate-100 px-4 py-2.5">{when(r)}</td>
                         <td className="border-b border-slate-100 px-4 py-2.5">{CYCLE[r.cycle]}</td>
                         <td className="border-b border-slate-100 px-4 py-2.5">{fmtMonth(r.effective_intake)}</td>
-                        <td className="border-b border-slate-100 px-4 py-2.5 text-right">
+                        <td className={`border-b border-slate-100 px-4 py-2.5 text-right ${stickyEdit}`}>
                           <span className="inline-flex flex-wrap items-center justify-end gap-2">
                             {r.canDelete && <DeleteButton small action={deleteRule} fields={{ id: r.id }} question={`Delete this rule from ${fmtMonth(r.effective_intake)}?`} />}
                             {i === 0 && <NewBtn open={isOpen} onClick={() => setOpen(isOpen ? null : c.id)} />}
@@ -86,8 +88,8 @@ export function RulesTable({ rules, categories, teams, stages, thisYear }:
                   {isOpen && (
                     <tr className="bg-slate-50">
                       <td colSpan={8} className="border-b border-slate-200 px-4 pt-1 pb-4">
-                        <NewRule category={c} current={mine[0]} teams={teams} stages={stages.filter((s) => s.category_id === c.id)}
-                          thisYear={thisYear} onClose={() => setOpen(null)} />
+                        <div className={rowForm}><NewRule category={c} current={mine[0]} teams={teams} stages={stages.filter((s) => s.category_id === c.id)}
+                          thisYear={thisYear} onClose={() => setOpen(null)} /></div>
                       </td>
                     </tr>
                   )}

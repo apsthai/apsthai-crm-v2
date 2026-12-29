@@ -1,15 +1,17 @@
 import Link from "next/link";
-import { btn, btnSmall } from "@/components/buttons";
 import { AppShell, Card, Tile } from "@/components/app-shell";
-import { DatePick } from "@/components/date-pick";
+import { AutoSubmit } from "@/components/auto-submit";
 import { inputCls } from "@/components/fields";
 import { Flash } from "@/components/flash";
-import { Submit } from "@/components/submit";
+import { Empty } from "@/components/messages";
+import { Pill } from "@/components/pill";
 import { getMe, isViewer, seesAll } from "@/lib/auth";
 import { addDays, daysBetween, fmtDate, todayBangkok } from "@/lib/dates";
 import { loadWorkload, type OpenTask, QUIET_DAYS } from "@/lib/workload";
 import { aboutCase, dueText, workHref, workState } from "../sent/shared";
-import { addNextTask, doneTask, moveTask } from "./actions";
+import { type Todo, TodoList } from "../dashboard/todo-list";
+import { addNextTask } from "./actions";
+import { AddStep } from "./add-step";
 
 // Reminders (owner-approved idea, 23 Nov 2026): tasks by due date, active cases with no next step, cases left untouched.
 // Staff see their own; admin and viewer see everyone or one person. A task more than 7 days late is flagged for Admin.
@@ -42,43 +44,14 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
 
   const hidden = <><input type="hidden" name="staff" value={all && scope ? scope : ""} /></>;
 
-  const taskList = (rows: OpenTask[], empty: string) => {
-    if (!rows.length) return <p className="py-2 text-sm text-slate-400">{empty}</p>;
-    return (
-      <div className="flex flex-col">
-        {rows.map((t) => {
-          const d = daysBetween(t.due_date, today);
-          const label = d > 0 ? `${d} ${d === 1 ? "day" : "days"} late` : d === 0 ? "Today" : fmtDate(t.due_date);
-          return (
-            <div key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-100 py-3 text-sm">
-              <div className="min-w-0 flex-[1_1_260px]">
-                <div className="font-medium">{t.title}</div>
-                <div className="text-[13px] text-slate-500">
-                  <Link href={`/cases/${t.case.id}`} className="text-navy hover:underline">{t.case.student.codename}</Link> · {load.taskLine(t)}
-                </div>
-              </div>
-              <span className={`rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${d > 0 ? "bg-red-50 text-brand-red" : d === 0 ? "bg-navy-50 text-navy" : "text-slate-500"}`}>{label}</span>
-              {d > LATE_FOR_ADMIN && <span className="rounded-md bg-brand-red px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-white">Over a week · Admin sees it</span>}
-              {!scope && <span className="w-16 text-[13px] text-slate-500">{t.assigned_to ? who.get(t.assigned_to) ?? "" : ""}</span>}
-              <div className="flex flex-wrap gap-1.5">
-                <form action={doneTask}>
-                  {hidden}<input type="hidden" name="task_id" value={t.id} />
-                  <button type="submit" data-edit aria-label={`Mark as done: ${t.title}`} className={btn}>Mark as done</button>
-                </form>
-                {[[1, "+1 day"], [7, "+1 week"]].map(([days, text]) => (
-                  <form key={days} action={moveTask}>
-                    {hidden}<input type="hidden" name="task_id" value={t.id} /><input type="hidden" name="days" value={days} />
-                    <button type="submit" data-edit title={`Move to ${fmtDate(addDays(today, Number(days)))}`}
-                      className={btn}>{text}</button>
-                  </form>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
+  const todos = (rows: OpenTask[]): Todo[] => rows.map((t) => {
+    const d = daysBetween(t.due_date, today);
+    return {
+      key: `t${t.id}`, kind: "task", id: t.id, title: t.title, href: `/cases/${t.case.id}`, caseId: t.case.id, student: t.case.student.codename, to: t.assigned_to,
+      sub: [t.case.student.codename, load.taskLine(t), !scope && t.assigned_to ? who.get(t.assigned_to) : ""].filter(Boolean).join(" · "),
+      due: dueText(t.due_date, today), late: d > 0, note: d > LATE_FOR_ADMIN ? "Over a week · Admin sees it" : undefined,
+    };
+  });
 
   return (
     <AppShell active="/reminders">
@@ -91,13 +64,12 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
           </p>
         </div>
         {all && (
-          <form action="/reminders" className="flex items-center gap-2 text-sm">
-            <select name="staff" defaultValue={scope ?? ""} aria-label="Staff" className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5">
+          <AutoSubmit action="/reminders" className="flex items-center gap-2 text-sm">
+            <select key={scope} name="staff" defaultValue={scope ?? ""} aria-label="Staff" className={inputCls}>
               <option value="">Everyone</option>
               {staff.map((x) => <option key={x.id} value={x.id}>{x.codename}</option>)}
             </select>
-            <button className={btnSmall}>Show</button>
-          </form>
+          </AutoSubmit>
         )}
       </div>
       <Flash ok={sp.ok} err={sp.err} />
@@ -110,7 +82,7 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
       </div>
 
       <Card title="Late and today" sub="Oldest first. Mark it as done, or move it if it has to wait.">
-        {taskList([...late, ...dueToday], "Nothing late or due today.")}
+        <TodoList items={todos([...late, ...dueToday])} today={today} empty="Nothing late or due today." move />
       </Card>
 
       {!isViewer(me) && sent.length > 0 && (
@@ -118,7 +90,7 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
           {sent.map((w) => (
             <Link key={w.id} href={workHref(w.id, "reminders")} className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-slate-100 py-3 text-sm last:border-0 hover:bg-slate-50">
               <span className="min-w-0 flex-[1_1_260px]"><span className="font-medium">{w.title}</span><span className="block text-[13px] text-slate-500">{scope ? "" : `To ${who.get(w.to_id) ?? "someone"} · `}{aboutCase(w)}</span></span>
-              <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${workState(w)[1]}`}>{workState(w)[0]}</span>
+              <Pill tone={workState(w)[1]}>{workState(w)[0]}</Pill>
               <span className={`text-[13px] ${w.late ? "font-semibold text-brand-red" : "text-slate-500"}`}>{dueText(w.due_date, today)}</span>
             </Link>
           ))}
@@ -126,7 +98,7 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
       )}
 
       <Card title="No next step" sub="Add what happens next and when, so the case does not get forgotten.">
-        {noNext.length === 0 ? <p className="py-2 text-sm text-slate-400">Every active case has a next step.</p> : (
+        {noNext.length === 0 ? <Empty>Every active case has a next step.</Empty> : (
           <div className="flex flex-col">
             {noNext.map((c) => {
               const people = c.staff;
@@ -137,14 +109,7 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
                     <Link href={`/cases/${c.id}`} className="font-medium text-navy hover:underline">{c.student.codename}</Link>
                     <div className="text-[13px] text-slate-500">{c.line} · last update {fmtDate(c.touched)}</div>
                   </div>
-                  <input name="title" placeholder="Next step, e.g. Call parent about deposit" aria-label={`Next step for ${c.student.codename}`} className={`${inputCls} flex-[1_1_220px] !w-auto`} />
-                  <DatePick name="due_date" defaultValue={addDays(today, 3)} label="Due date" />
-                  {all ? (
-                    <select name="assigned_to" aria-label="Who does it" defaultValue={people[0] ?? ""} className={`${inputCls} !w-auto`}>
-                      {people.map((sid) => <option key={sid} value={sid}>{who.get(sid) ?? "Staff"}</option>)}
-                    </select>
-                  ) : <input type="hidden" name="assigned_to" value={me.id} />}
-                  <Submit>Add step</Submit>
+                  <AddStep student={c.student.codename} today={today} people={all ? people.map((id) => ({ id, name: who.get(id) ?? "Staff" })) : [{ id: me.id, name: me.codename }]} />
                 </form>
               );
             })}
@@ -154,10 +119,10 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
 
       <div className="flex flex-wrap items-start gap-6">
         <Card title="Coming up, next 7 days" className="flex-[3_1_520px]">
-          {taskList(next, "Nothing in the next 7 days.")}
+          <TodoList items={todos(next)} today={today} empty="Nothing in the next 7 days." move />
         </Card>
         <Card title={`No update for ${QUIET_DAYS} days`} sub="No stage update or edit. Worth a call or a note." className="flex-[2_1_320px]">
-          {quiet.length === 0 ? <p className="py-2 text-sm text-slate-400">Every active case had an update in the last {QUIET_DAYS} days.</p> : (
+          {quiet.length === 0 ? <Empty>Every active case had an update in the last {QUIET_DAYS} days.</Empty> : (
             <div className="flex flex-col">
               {quiet.map((c) => (
                 <div key={c.id} className="border-b border-slate-100 py-2.5 text-sm">

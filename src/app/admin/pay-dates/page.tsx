@@ -8,6 +8,8 @@ import { Flash } from "@/components/flash";
 import { Submit } from "@/components/submit";
 import { getMe, seesAll } from "@/lib/auth";
 import { addMonths, fmtDate, fmtMonth, todayBangkok } from "@/lib/dates";
+import { Pill } from "@/components/pill";
+import { rowForm, stickyEdit, stickyName } from "@/components/table";
 import { AdminHeader } from "../tabs";
 import { addPayMonths, deleteLastPayMonth, savePayDates } from "./actions";
 
@@ -17,7 +19,7 @@ type Payout = { recipient_type: string; pay_date: string; status: string };
 const th = "border-b border-slate-200 px-5 py-2.5 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase";
 const td = "border-b border-slate-100 px-5 py-3 align-top";
 const ghost = btnSmall;
-const LOOK = { Paid: "bg-emerald-50 text-emerald-700", Checked: "bg-navy-50 text-navy", "Not checked": "bg-amber-50 text-amber-800" };
+const LOOK = { Paid: "green", Checked: "blue", "Not checked": "yellow" } as const;
 
 // When the money of each month is paid out. The rounds paid every 3 months go with the team round of their last month.
 export default async function PayDatesPage({ searchParams }: { searchParams: Promise<{ edit?: string; all?: string; ok?: string; err?: string }> }) {
@@ -47,7 +49,7 @@ export default async function PayDatesPage({ searchParams }: { searchParams: Pro
   const open = months.filter((r) => r.pay_date >= today || partnerDate(r) >= today || round("staff", r.pay_date) === "Not checked" || round("partner", partnerDate(r)) === "Not checked");
   const shown = sp.all ? months : open;
   const hidden = months.length - open.length;
-  const tag = (state: ReturnType<typeof round>) => state && <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-semibold ${LOOK[state]}`}>{state}</span>;
+  const tag = (state: ReturnType<typeof round>) => state && <Pill tone={LOOK[state]} className="ml-2">{state}</Pill>;
 
   return (
     <AppShell active="/admin/pay-dates">
@@ -73,7 +75,7 @@ export default async function PayDatesPage({ searchParams }: { searchParams: Pro
         </div>
         <div className="relative overflow-x-auto">
           <table className="w-full min-w-[820px] border-collapse text-sm">
-            <thead><tr>{["Money in", "Check in", "Team paid", "Partners paid", "Every 3 months", ""].map((h, i) => <th key={i} className={th}>{h}</th>)}</tr></thead>
+            <thead><tr className="bg-white">{["Money in", "Check in", "Team paid", "Partners paid", "Every 3 months", ""].map((h, i) => <th key={i} className={`${th} ${i === 0 ? stickyName : i === 5 ? stickyEdit : ""}`}>{h}</th>)}</tr></thead>
             <tbody>
               {shown.map((r) => {
                 const key = r.period_start.slice(0, 7);
@@ -83,20 +85,20 @@ export default async function PayDatesPage({ searchParams }: { searchParams: Pro
                 const editing = sp.edit === key && !done;
                 const keep = sp.all ? "&all=1" : "";
                 return [
-                  <tr key={key} className={editing ? "bg-slate-50" : ""}>
-                    <td className={`${td} font-semibold text-slate-900`}>{fmtMonth(r.period_start)}</td>
+                  <tr key={key} className={editing ? "bg-slate-50" : "bg-white"}>
+                    <td className={`${td} font-semibold text-slate-900 ${stickyName}`}>{fmtMonth(r.period_start)}</td>
                     <td className={td}>{fmtMonth(addMonths(r.period_start, 1))}</td>
                     <td className={td}>{fmtDate(r.pay_date)}{tag(team)}</td>
                     <td className={td}>{fmtDate(partnerDate(r))}{tag(partner)}</td>
                     <td className={td}>{q ? `${fmtMonth(q.period_start)} - ${fmtMonth(q.period_end)}` : ""}</td>
-                    <td className={`${td} text-right`}>
+                    <td className={`${td} text-right ${stickyEdit}`}>
                       {done ? <span className="text-xs text-slate-500">Locked: round checked</span> : editing
                         ? <Link href={`/admin/pay-dates${sp.all ? "?all=1" : ""}`} scroll={false} className={ghost}>Close</Link>
                         : <Link href={`/admin/pay-dates?edit=${key}${keep}`} scroll={false} data-edit aria-label={`Edit ${fmtMonth(r.period_start)}`} className={ghost}>Edit</Link>}
                     </td>
                   </tr>,
                   editing && (
-                    <tr key={`${key}-e`}><td colSpan={6} className="border-b border-slate-200 bg-slate-50 px-5 py-4">
+                    <tr key={`${key}-e`}><td colSpan={6} className="border-b border-slate-200 bg-slate-50 px-5 py-4"><div className={rowForm}>
                       <form key={`${r.pay_date}|${r.partner_pay_date}`} action={savePayDates} className="flex flex-wrap items-end gap-x-6 gap-y-3">
                         <input type="hidden" name="month" value={r.period_start} />
                         <When label="Team paid" name="team" date={r.pay_date} locked={locked(team)} />
@@ -107,7 +109,7 @@ export default async function PayDatesPage({ searchParams }: { searchParams: Pro
                       {r === last && r.period_start > today && !team && !partner && (
                         <div className="mt-3 border-t border-slate-200 pt-3"><DeleteButton action={deleteLastPayMonth} fields={{ month: r.period_start }} label="Delete this month" question={`Delete the pay dates of ${fmtMonth(r.period_start)}?`} /></div>
                       )}
-                    </td></tr>
+                    </div></td></tr>
                   ),
                 ];
               })}
