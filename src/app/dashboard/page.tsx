@@ -117,7 +117,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
           <Needs needs={needs} viewer={viewer} />
           {work}
           <Team load={load} today={today} />
-          {sent.length > 0 && youSent}
+          {youSent}
         </>
       ) : (
         <div className="flex flex-wrap items-start gap-6">

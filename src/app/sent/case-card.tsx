@@ -19,7 +19,7 @@ export function SentWorkCard({ rows, caseId, who, today }: { rows: SentWork[]; c
   return (
     <Card title="Sent work" sub="Work about this case that somebody sent to somebody."
       right={<Link href={`/sent/new?case=${caseId}`} data-edit className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-medium text-navy hover:border-navy">+ Send work</Link>}>
-      {rows.length === 0 && <p className="text-sm text-slate-400">Nothing sent yet.</p>}
+      {rows.length === 0 && <p className="text-sm text-slate-400">No sent work here for you to see.</p>}
       {open.map(line)}
       {done.length > 0 && <details className="mt-1 text-sm"><summary className="cursor-pointer py-1 text-[13px] text-navy">Finished ({done.length})</summary>{done.map(line)}</details>}
     </Card>
