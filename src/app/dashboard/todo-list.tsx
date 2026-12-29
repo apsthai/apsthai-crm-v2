@@ -56,6 +56,7 @@ export function TodoList({ items, days, empty }: { items: Todo[]; days: { label:
                 <span className="min-w-0 flex-1">{r.next ? `Next: ${r.next} · ${r.when!.toLowerCase()}` : `Done: ${t.title}`}
                   <span className="block text-[13px] text-slate-500">{t.student}</span></span>
                 {!r.next && <button type="button" disabled={busy} onClick={undo} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy">Undo</button>}
+                <Link href={t.href} aria-label={`Open: ${t.title}`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy">Open</Link>
               </div>
             )}
           </li>
