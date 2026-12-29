@@ -6,12 +6,36 @@ import { useEffect, useState } from "react";
 // Each card carries data-part with the part it belongs to; globals.css hides the others below the md width.
 export type Part = "work" | "schools" | "notes" | "details";
 
+const EDIT_CASE = "edit-case";
+
+// "Edit case" in the menu at the top: closes the menu, opens the edit box in Case details and goes to it. No page load, so it
+// works every time it is pressed.
+export function EditCaseButton({ className }: { className: string }) {
+  return (
+    <button type="button" className={className} onClick={(e) => {
+      e.currentTarget.closest("details")?.removeAttribute("open");
+      window.dispatchEvent(new Event(EDIT_CASE));
+    }}>Edit case</button>
+  );
+}
+
 // Saving loads the page again, so the part that was open is kept here and used once more after a save.
 let lastPart: Part | null = null;
 
-export function CaseParts({ first, saved, tabs, children }: { first: Part; saved: boolean; tabs: [Part, string][]; children: React.ReactNode }) {
-  const [at, setAt] = useState<Part>(() => (saved && lastPart) || first);
+export function CaseParts({ saved, tabs, children }: { saved: boolean; tabs: [Part, string][]; children: React.ReactNode }) {
+  const [at, setAt] = useState<Part>(() => (saved && lastPart) || "work");
   useEffect(() => { lastPart = at; }, [at]);
+  useEffect(() => {
+    const show = () => {
+      setAt("details");
+      requestAnimationFrame(() => {
+        const box = document.getElementById("edit-case") as HTMLDetailsElement | null;
+        if (box) { box.open = true; box.scrollIntoView({ block: "center" }); }
+      });
+    };
+    window.addEventListener(EDIT_CASE, show);
+    return () => window.removeEventListener(EDIT_CASE, show);
+  }, []);
   return (
     <div data-parts={at} className="flex flex-col gap-5" onClick={(e) => {
       const to = (e.target as HTMLElement).closest<HTMLElement>("[data-go]")?.dataset.go; // e.g. the latest note opens Notes

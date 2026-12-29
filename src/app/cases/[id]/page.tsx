@@ -25,7 +25,7 @@ import { loadVisa, VisaMoney, VisaPayout } from "./visa";
 import { SentWorkCard } from "@/app/sent/case-card";
 import { dueText, type SentWork, WORK } from "@/app/sent/shared";
 import { Icon } from "@/components/icons";
-import { CaseParts, type Part } from "./case-parts";
+import { CaseParts, EditCaseButton, type Part } from "./case-parts";
 import { NextSteps, type Step } from "./next-steps";
 import { VisaFee } from "./visa-fee";
 
@@ -45,7 +45,7 @@ const money = (amount: number | null, cur: string) =>
   amount === null ? "-" : cur === "THB" ? fmtTHB(amount) : `${cur} ${Math.round(amount).toLocaleString("en-US")}`;
 
 export default async function CasePage({ params, searchParams }: {
-  params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string; ok?: string; err?: string }>;
+  params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -256,7 +256,7 @@ export default async function CasePage({ params, searchParams }: {
             <details className="relative" key={kase.overall_status}>
               <summary aria-label="More for this case" className={`${headBtn} cursor-pointer list-none px-3`}><Icon name="dots" size={22} /></summary>
               <div className="absolute right-0 z-30 mt-2 flex w-80 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-slate-200 bg-white p-2 text-sm shadow-lg">
-                {canEdit && <Link href={`/cases/${id}?edit=case#edit-case`} className={menuItem}>Edit case</Link>}
+                {canEdit && <EditCaseButton className={`${menuItem} text-left`} />}
                 {canEdit && open && (
                   <details><summary className={`${menuItem} text-brand-red`}>Close as lost</summary>
                     <form action={closeLost} className="flex flex-col gap-2.5 px-1 pt-2 pb-1">
@@ -311,7 +311,7 @@ export default async function CasePage({ params, searchParams }: {
         <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-brand-red">Lost on {fmtDate(kase.closed_date)}: {kase.overall_remark}</p>
       )}
 
-      <CaseParts key={sp.edit ?? "view"} first={sp.edit ? "details" : "work"} saved={!!(sp.ok || sp.err)}
+      <CaseParts saved={!!(sp.ok || sp.err)}
         tabs={[["work", "Work"], ["schools", appStages.length ? "Schools" : "Stages"], ...(viewer ? [] : [["notes", "Notes"] as [Part, string]]), ["details", "Details"]]}>
       {/* On a phone the two columns become one list, so History can come last. */}
       <div className="flex flex-col gap-5 md:flex-row md:flex-wrap md:items-start">
@@ -550,7 +550,7 @@ export default async function CasePage({ params, searchParams }: {
               </details>
             )}
             {canEdit && (
-              <details id="edit-case" open={sp.edit === "case"} className="mt-2 scroll-mt-20 text-sm">
+              <details id="edit-case" key={[kase.intake, kase.lead_channel_id, kase.applicant, kase.applicant_name, kase.referred_by, kase.sub_agent_id, kase.sub_agent_pct].join("|")} className="mt-2 scroll-mt-20 text-sm">
                 <summary className="cursor-pointer text-navy">Edit case</summary>
                 <form action={updateCase} className="mt-3 flex flex-col gap-2.5">
                   <input type="hidden" name="case_id" value={id} />
