@@ -73,6 +73,11 @@ The database in Supabase was kept and is the source of truth.
 - Staff outside an activity see its name, dates and people, never its money (`sees_activity`, `activity_list`).
 - A view does not lend its rights to run functions: never call a `public` function in an `analytics` view, `advisor_ro` cannot run it.
 
+## Pay dates (Dec 2026)
+- The rounds are rows in `payout_schedules`, edited in Admin, Pay dates, only through `save_pay_dates`, `add_pay_months` and
+  `delete_last_pay_month`. Payouts find their round by `pay_date`, so no two months share one. A 3-month round (`quarterly`: Nov-Jan,
+  Feb-Apr, May-Jul, Aug-Oct) always has the team pay date of its last month.
+
 ## Corrections (Dec 2026)
 - A checked or paid round is never edited. The difference goes into the next open round as an `adjustment` line with a reason
   (`payout_lines.corrects_id` is the line it corrects; empty for somebody who was left out). Written only through `save_correction` /
