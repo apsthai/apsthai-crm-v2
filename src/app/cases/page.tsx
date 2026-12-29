@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
+import { AutoSubmit } from "@/components/auto-submit";
 import { inputCls } from "@/components/fields";
 import { getMe, seesAll } from "@/lib/auth";
-import { daysBetween, fmtDate, fmtMonth, todayBangkok } from "@/lib/dates";
+import { fmtMonth, todayBangkok } from "@/lib/dates";
+import { dueText } from "../sent/shared";
 
 type Params = { scope?: string; status?: string; service?: string; intake?: string; q?: string; sort?: string; dir?: string; deleted?: string; consent?: string };
 const STATUS: Record<string, string[]> = {
@@ -70,6 +72,13 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
     return c * dir || a.student.codename.localeCompare(b.student.codename);
   });
 
+  // The next open task of a case, for the table and the phone cards.
+  const nextOf = (r: Row) => {
+    const t = nextTask.get(r.id);
+    const active = STATUS.active.includes(r.overall_status);
+    return { active, title: t?.title ?? "No open task", due: t ? dueText(t.due_date, today) : "", late: !!t && t.due_date < today };
+  };
+
   const link = (over: Params) => {
     const p = new URLSearchParams(Object.entries({ ...sp, deleted: undefined, ...over }).filter(([, v]) => v) as [string, string][]);
     return `/cases?${p}`;
@@ -99,7 +108,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
           <Link className={tab(status === "success")} href={link({ status: "success" })}>Successful {counts.success}</Link>
           <Link className={tab(status === "fail")} href={link({ status: "fail" })}>Lost {counts.fail}</Link>
         </div>
-        <form className="flex flex-[1_1_420px] flex-wrap gap-2" action="/cases">
+        <AutoSubmit className="flex flex-[1_1_420px] flex-wrap gap-2" action="/cases">
           <input type="hidden" name="scope" value={scope} />
           <input type="hidden" name="status" value={status} />
           {sp.sort && <input type="hidden" name="sort" value={sp.sort} />}
@@ -114,10 +123,28 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
             {intakes.map((i) => <option key={i} value={i}>{fmtMonth(i)}</option>)}
           </select>
           <button className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-navy hover:border-navy">Filter</button>
-        </form>
+        </AutoSubmit>
       </div>
 
-      <section className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      {/* On a phone: one card for each case. */}
+      <div className="flex flex-col gap-3 md:hidden">
+        <p className="text-[13px] text-slate-500">{rows.length} {rows.length === 1 ? "case" : "cases"}</p>
+        {rows.map((r) => {
+          const n = nextOf(r);
+          return (
+            <Link key={r.id} href={`/cases/${r.id}`} className="flex flex-col gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-3.5 text-sm">
+              <span className="flex items-baseline justify-between gap-3"><span className="text-base font-semibold break-words text-slate-900">{r.student.codename}
+                {!r.student.pdpa_consent_date && <span title="No PDPA consent yet" aria-label="No PDPA consent yet" className="ml-1.5 inline-block size-2 rounded-full bg-amber-500 align-middle" />}</span>
+                <span className="text-[13px] text-slate-500">{staffOf(r) || "nobody yet"}</span></span>
+              <span className="flex items-center justify-between gap-3"><span className="text-slate-600">{r.category.name_en} · {fmtMonth(r.intake)}</span>
+                <span className="rounded-full bg-navy-50 px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-navy">{prog.get(r.id)?.furthest_stage_en ?? "Not started"}</span></span>
+              {n.active && <span className={`flex justify-between gap-3 border-t border-slate-100 pt-2 text-[13px] ${n.late ? "font-semibold text-brand-red" : "text-slate-600"}`}><span className="min-w-0 break-words">{n.title}</span><span className="flex-none">{n.due}</span></span>}
+            </Link>
+          );
+        })}
+      </div>
+
+      <section className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
         <table className="w-full min-w-[900px] border-collapse text-sm whitespace-nowrap">
           <thead>
             <tr className="text-left text-xs tracking-wide text-slate-500 uppercase">
@@ -141,10 +168,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
             )}
             {rows.map((r) => {
               const p = prog.get(r.id);
-              const t = nextTask.get(r.id);
-              const late = t ? daysBetween(t.due_date, today) : 0;
-              const due = !t ? "" : t.due_date === today ? "Today" : late > 0 ? `${late} ${late === 1 ? "day" : "days"} late` : fmtDate(t.due_date);
-              const active = STATUS.active.includes(r.overall_status);
+              const n = nextOf(r);
               return (
                 <tr key={r.id} className="hover:bg-slate-50">
                   <td className="border-b border-slate-100 px-4 py-3"><Link href={`/cases/${r.id}`} className="font-medium text-navy hover:underline">{r.student.codename}</Link>
@@ -154,8 +178,8 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
                   <td className="border-b border-slate-100 px-4 py-3">{p?.furthest_stage_en ?? "Not started"}</td>
                   <td className="border-b border-slate-100 px-4 py-3 text-right">{p ? `${Math.round(Number(p.probability_pct))}%` : ""}</td>
                   <td className="border-b border-slate-100 px-4 py-3 text-slate-600">{r.case_staff.filter((s) => !s.end_date).map((s) => s.staff.codename).join(", ") || "-"}</td>
-                  <td className={`border-b border-slate-100 px-4 py-3 text-[13px] ${active && (!t || late > 0) ? "font-semibold text-brand-red" : "text-slate-700"}`}>
-                    {t ? `${t.title} · ${due}` : active ? "No open task" : "-"}
+                  <td className={`border-b border-slate-100 px-4 py-3 text-[13px] ${n.late || (n.active && !n.due) ? "font-semibold text-brand-red" : "text-slate-700"}`}>
+                    {n.due ? `${n.title} · ${n.due}` : n.active ? n.title : "-"}
                   </td>
                 </tr>
               );
@@ -163,7 +187,7 @@ export default async function CasesPage({ searchParams }: { searchParams: Promis
           </tbody>
         </table>
       </section>
-      <p className="text-[13px] text-slate-500">Click a column name to sort. By default, cases with no open task come first, then by the next task date.</p>
+      <p className="hidden text-[13px] text-slate-500 md:block">Click a column name to sort. By default, cases with no open task come first, then by the next task date.</p>
     </AppShell>
   );
 }

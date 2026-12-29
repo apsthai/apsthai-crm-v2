@@ -89,6 +89,11 @@ The database in Supabase was kept and is the source of truth.
 - It can hold contact details, so the viewer never sees it (like Notes), not in the change log either. `anonymize_student` deletes it.
 - `sent_work_seen` is only "when did I last open this", so it has no ChangeLog trigger.
 
+## Case page and phone (Dec 2026)
+- On a phone the case page shows one part at a time: every card sits in a `data-part` (work, schools, notes, details) and `case-parts.tsx`
+  switches them. A new card needs a `data-part`, or it shows in every part.
+- "New" (`new-menu.tsx`) is a menu, not a link. `/cases/add` puts a task or note on a case with the same actions as the case page.
+
 ## Team usage and notices (Dec 2026)
 - `/team` is for admin only. `staff_days` keeps the days somebody opened the CRM and the last time that day, for 60 days. Never record
   pages, clicks or hours. `staff_days` and `notice_reads` have no ChangeLog trigger on purpose.

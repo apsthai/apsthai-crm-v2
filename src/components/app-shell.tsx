@@ -7,6 +7,7 @@ import { todayBangkok } from "@/lib/dates";
 import { loadNeeds } from "@/lib/needs";
 import { IS_TEST } from "@/lib/supabase/config";
 import { Icon, type IconName } from "./icons";
+import { NewMenu } from "./new-menu";
 import { Opened } from "./opened";
 import { ReadOnlyGuard } from "./read-only-guard";
 
@@ -79,7 +80,7 @@ export async function AppShell({ active, children }: { name?: string; active: st
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm text-slate-600">
             {viewer && <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800" title="You can see everything but cannot change anything">View only</span>}
-            {!viewer && <Link href="/cases/new" title="New case" className="hidden min-h-10 items-center gap-1.5 rounded-lg bg-navy px-4 font-medium text-white hover:bg-navy-dark md:flex"><Icon name="plus" size={18} />New</Link>}
+            {!viewer && <NewMenu workLog={workLog} />}
             <Link href="/account" className="flex min-h-10 items-center gap-1.5 hover:text-navy" title="My account · change password"><Icon name="person" size={20} />{me.codename}</Link>
             <form action="/auth/signout" method="post" className="hidden md:block">
               <button className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] hover:border-navy hover:text-navy">Sign out</button>
@@ -91,6 +92,7 @@ export async function AppShell({ active, children }: { name?: string; active: st
       <nav aria-label="Main" className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white px-2 pt-1 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
         {bar.map((b) => {
           const on = barOn === b.href;
+          if (b.icon === "plus") return <NewMenu key="new" phone on={on} workLog={workLog} />;
           return (
             <Link key={b.href} href={b.href} aria-current={on ? "page" : undefined}
               className={`relative flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-xs ${on ? "font-semibold text-navy" : "text-slate-600"}`}>

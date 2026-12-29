@@ -10,6 +10,9 @@ const PATHS = {
   admin: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
   person: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c1-4 4-6 8-6s7 2 8 6",
   out: "M14 4h6v16h-6M10 8l-4 4 4 4M6 12h9",
+  phone: "M6 3h4l2 5-3 2c1 2.5 2.5 4 5 5l2-3 5 2v4c0 1-1 2-2 2C11 20 4 13 4 5c0-1 1-2 2-2z",
+  chat: "M4 5h16v11H10l-5 4v-4H4z",
+  dots: "M5 11.5v1M12 11.5v1M19 11.5v1",
   next: "M9 5l7 7-7 7",
 } as const;
 

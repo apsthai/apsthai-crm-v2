@@ -10,9 +10,9 @@ import { DeleteButton } from "@/components/delete-button";
 import { getMe, isViewer, seesAll } from "@/lib/auth";
 import { PdpaFields } from "@/components/pdpa-fields";
 import { pdpaByWord } from "@/lib/pdpa";
-import { addDays, daysBetween, fmtDate, fmtMonth, todayBangkok } from "@/lib/dates";
+import { addDays, fmtDate, fmtMonth, todayBangkok } from "@/lib/dates";
 import { fmtTHB } from "@/lib/money";
-import { addFeedback, updateApplication, addStaff, addTask, closeLost, endStaff, reopenCase, setResult, toggleTask, updateCase, updateStudent, deleteCase, updateTask, deleteTask, savePdpa, deleteApplication } from "./actions";
+import { addFeedback, updateApplication, addStaff, closeLost, endStaff, reopenCase, setResult, updateCase, updateStudent, deleteCase, savePdpa, deleteApplication } from "./actions";
 import { AddSchool } from "./add-school";
 import { ResultSelect } from "./result-select";
 import { SubAgentFields } from "./sub-agent-fields";
@@ -23,7 +23,10 @@ import { type ChipState, StageChip } from "./stage-chip";
 import { type Note, NotesCard } from "./notes-card";
 import { loadVisa, VisaMoney, VisaPayout } from "./visa";
 import { SentWorkCard } from "@/app/sent/case-card";
-import { type SentWork, WORK } from "@/app/sent/shared";
+import { dueText, type SentWork, WORK } from "@/app/sent/shared";
+import { Icon } from "@/components/icons";
+import { CaseParts, type Part } from "./case-parts";
+import { NextSteps, type Step } from "./next-steps";
 import { VisaFee } from "./visa-fee";
 
 const CURRENCIES = ["GBP", "THB", "USD", "EUR", "AUD", "NZD", "CAD", "SGD", "CHF"];
@@ -34,11 +37,15 @@ const RESULT_LOOK: Record<string, string> = {
   in_progress: "bg-navy-50 text-navy", offered: "bg-emerald-50 text-emerald-700", enrolled: "bg-emerald-600 text-white",
   rejected: "bg-red-50 text-brand-red", withdrawn: "bg-slate-100 text-slate-500",
 };
+const headBtn = "inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-3.5 text-sm font-medium text-navy hover:border-navy";
+const menuItem = "flex min-h-10 cursor-pointer list-none items-center rounded-lg px-3 hover:bg-slate-50";
+// Opens the chat or the profile in LINE. A LINE ID is saved as typed; an official account starts with @.
+const lineLink = (v: string) => (/^https?:\/\//.test(v) ? v : `https://line.me/ti/p/${encodeURIComponent(v.trim().startsWith("@") ? v.trim() : `~${v.trim()}`)}`);
 const money = (amount: number | null, cur: string) =>
   amount === null ? "-" : cur === "THB" ? fmtTHB(amount) : `${cur} ${Math.round(amount).toLocaleString("en-US")}`;
 
 export default async function CasePage({ params, searchParams }: {
-  params: Promise<{ id: string }>; searchParams: Promise<{ ok?: string; err?: string }>;
+  params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string; ok?: string; err?: string }>;
 }) {
   const { id } = await params;
   const sp = await searchParams;
@@ -172,6 +179,12 @@ export default async function CasePage({ params, searchParams }: {
   const handlers = (staff.data ?? []).filter((st) => st.handles_cases && st.active && !(st.leaving_date && st.leaving_date <= todayBangkok()) && !current.some((l) => l.staff_id === st.id));
   const assignable = current.length ? current.map((l) => l.staff_id) : [me.id];
 
+  const steps: Step[] = [...openTasks, ...doneTasks].map((t) => ({
+    id: t.id, title: t.title, date: t.due_date, assigned: t.assigned_to, who: t.assigned_to ? who.get(t.assigned_to) ?? "" : "", done: !!t.done_at,
+    due: t.done_at ? `Done ${fmtDate(t.done_at.slice(0, 10))}` : dueText(t.due_date, today),
+    tone: !t.done_at && t.due_date < today ? "late" : !t.done_at && t.due_date === today ? "today" : "plain", mayTick: canEdit || (open && t.assigned_to === me.id),
+  }));
+
   // History, newest first, built from what happened on the case.
   const STATUS_WORD: Record<string, string> = { completed: "completed", in_progress: "in progress", skipped: "skipped", failed: "failed", not_started: "not started" };
   const history = [
@@ -209,7 +222,7 @@ export default async function CasePage({ params, searchParams }: {
 
   const statusPill = kase.overall_status === "success" ? ["Successful", "bg-emerald-50 text-emerald-700"]
     : kase.overall_status === "fail" ? ["Lost", "bg-red-50 text-brand-red"]
-    : kase.overall_status === "in_progress" ? ["In progress", "bg-navy-50 text-navy"] : ["Not started", "bg-slate-100 text-slate-600"];
+    : kase.overall_status === "in_progress" ? ["In progress", "bg-white text-navy ring-1 ring-slate-300"] : ["Not started", "bg-white text-slate-600 ring-1 ring-slate-300"];
   const edu0 = (edu.data ?? [])[0] as unknown as { academic_year: string; level_id: string | null; school: { name: string } | null; level: { name_en: string } | null } | undefined;
   const contactRows = (contacts.data ?? []) as { relation: string; type: string; value: string }[];
   const phone = contactRows.find((x) => x.type === "phone");
@@ -227,43 +240,51 @@ export default async function CasePage({ params, searchParams }: {
       <Flash ok={sp.ok} err={sp.err} />
 
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm text-slate-600">{kase.student.codename}</span>
-          <h1 className="text-[26px] leading-tight font-semibold text-slate-900">{kase.category.name_en} · {fmtMonth(kase.intake)}</h1>
-          <div className="flex flex-wrap items-center gap-2 text-[13px]">
+        <div className="min-w-0">
+          <h1 className="text-[26px] leading-tight font-semibold break-words text-slate-900">{kase.student.codename}</h1>
+          <p className="mt-0.5 text-base text-slate-600">{kase.category.name_en} · {fmtMonth(kase.intake)}</p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-[13px]">
             <span className={`rounded-full px-2.5 py-0.5 font-semibold ${statusPill[1]}`}>{statusPill[0]}</span>
-            {open && <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-700">Chance {chance}%</span>}
+            {open && <span className="text-slate-500">Chance {chance}%</span>}
             <span className="text-slate-500">Staff: {current.map((l) => who.get(l.staff_id)).join(", ") || "nobody yet"}</span>
           </div>
         </div>
-        <div className="flex flex-wrap items-start gap-2">
-        {canEdit && open && (
-          <details className="group relative">
-            <summary className="cursor-pointer list-none rounded-lg border border-red-300 bg-white px-3.5 py-2 text-sm text-brand-red hover:bg-red-50">Close as lost</summary>
-            <form action={closeLost} className="absolute right-0 z-20 mt-2 flex w-80 flex-col gap-2.5 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
+        <div className="flex w-full flex-wrap items-start gap-2 md:w-auto">
+          {phone && <a href={`tel:${phone.value.replace(/[^\d+]/g, "")}`} className={`${headBtn} flex-1 md:flex-none`}><Icon name="phone" size={18} />Call {(RELATION_WORD[phone.relation] ?? "").toLowerCase() || "family"}</a>}
+          {line && <a href={lineLink(line.value)} target="_blank" rel="noreferrer" title={`LINE ID: ${line.value}`} className={`${headBtn} flex-1 md:flex-none`}><Icon name="chat" size={18} />LINE</a>}
+          {(canEdit || isAdmin) && (
+            <details className="relative" key={kase.overall_status}>
+              <summary aria-label="More for this case" className={`${headBtn} cursor-pointer list-none px-3`}><Icon name="dots" size={22} /></summary>
+              <div className="absolute right-0 z-30 mt-2 flex w-80 max-w-[calc(100vw-2rem)] flex-col rounded-xl border border-slate-200 bg-white p-2 text-sm shadow-lg">
+                {canEdit && <Link href={`/cases/${id}?edit=case#edit-case`} className={menuItem}>Edit case</Link>}
+                {canEdit && open && (
+                  <details><summary className={`${menuItem} text-brand-red`}>Close as lost</summary>
+                    <form action={closeLost} className="flex flex-col gap-2.5 px-1 pt-2 pb-1">
               <input type="hidden" name="case_id" value={id} />
               <Field label="Why was the case lost? (required)">
                 <textarea name="reason" required rows={3} className={inputCls} placeholder="e.g. Chose another agent, budget, did not get a place" />
               </Field>
               <Submit variant="danger">Close as lost</Submit>
             </form>
-          </details>
-        )}
-        {isAdmin && kase.overall_status === "success" && <UndoButton caseId={id} back={`/cases/${id}`} />}
-        {isAdmin && kase.overall_status === "fail" && (
-          <form action={reopenCase}><input type="hidden" name="case_id" value={id} /><Submit variant="ghost">Reopen case</Submit></form>
-        )}
-        {isAdmin && kase.overall_status !== "success" && (
-          <details className="relative">
-            <summary className="cursor-pointer list-none rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-600 hover:border-brand-red hover:text-brand-red">Delete case</summary>
-            <form action={deleteCase} className="absolute right-0 z-20 mt-2 flex w-80 flex-col gap-2.5 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-lg">
+                  </details>
+                )}
+                {isAdmin && kase.overall_status === "success" && <div className="px-1 py-1"><UndoButton caseId={id} back={`/cases/${id}`} /></div>}
+                {isAdmin && kase.overall_status === "fail" && (
+                  <form action={reopenCase} className="px-1 py-1"><input type="hidden" name="case_id" value={id} /><Submit variant="ghost">Reopen case</Submit></form>
+                )}
+                {isAdmin && kase.overall_status !== "success" && (
+                  <details><summary className={`${menuItem} text-brand-red`}>Delete case (Admin)</summary>
+                    <form action={deleteCase} className="flex flex-col gap-2.5 px-1 pt-2 pb-1 text-sm">
               <input type="hidden" name="case_id" value={id} />
               <p className="text-slate-700">Delete this case for good? Its schools, stages, tasks and feedback are deleted too, and this cannot be undone.{(otherCases.data ?? []).length === 0 ? ` ${kase.student.codename} has no other case, so the student is deleted as well.` : ""}</p>
               <p className="text-[13px] text-slate-500">Use this only for a case made by mistake. For a real case that did not go ahead, use Close as lost.</p>
               <Submit variant="danger">Delete case</Submit>
             </form>
-          </details>
-        )}
+                  </details>
+                )}
+              </div>
+            </details>
+          )}
         </div>
       </div>
 
@@ -290,9 +311,16 @@ export default async function CasePage({ params, searchParams }: {
         <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-brand-red">Lost on {fmtDate(kase.closed_date)}: {kase.overall_remark}</p>
       )}
 
-      <div className="flex flex-wrap items-start gap-5">
-        <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-5">
-
+      <CaseParts key={sp.edit ?? "view"} first={sp.edit ? "details" : "work"} saved={!!(sp.ok || sp.err)}
+        tabs={[["work", "Work"], ["schools", appStages.length ? "Schools" : "Stages"], ...(viewer ? [] : [["notes", "Notes"] as [Part, string]]), ["details", "Details"]]}>
+      {/* On a phone the two columns become one list, so History can come last. */}
+      <div className="flex flex-col gap-5 md:flex-row md:flex-wrap md:items-start">
+        <div className="contents min-w-0 flex-[999_1_560px] flex-col gap-5 md:flex">
+          <div data-part="work" className="flex flex-col gap-5">
+          <Card title="Next steps">
+            <NextSteps steps={steps} caseId={id} canEdit={canEdit} me={me.id} people={assignable.map((x) => ({ id: x, name: who.get(x) ?? "Staff" }))}
+              days={[{ label: "In 3 days", date: addDays(today, 3) }, { label: "Tomorrow", date: addDays(today, 1) }, { label: "Next week", date: addDays(today, 7) }]} />
+          </Card>
           {isVisa && (
             <Card title="Visa fee" sub={kase.visa_fee ? undefined : "Must be chosen before the case can be approved."}>
               <VisaFee key={`${kase.visa_fee}|${kase.visa_free_case}`} caseId={id} fee={kase.visa_fee} because={kase.visa_free_case} cases={freeCases} canEdit={canEdit} isAdmin={isAdmin}
@@ -301,6 +329,16 @@ export default async function CasePage({ params, searchParams }: {
           )}
           {visa && kase.visa_fee !== "free" && <VisaMoney rows={visa.rows} caseId={id} isAdmin={isAdmin} />}
 
+          {!viewer && (
+            <div className="md:hidden">
+              <Card title="Latest note">
+                {noteRows[0] ? <><p className="text-sm break-words whitespace-pre-wrap">{noteRows[0].body}</p><p className="mt-1 text-[13px] text-slate-500">{fmtDate(noteRows[0].talked_on)} · {who.get(noteRows[0].created_by ?? "") ?? "Someone"}</p></> : <p className="text-sm text-slate-400">No notes yet.</p>}
+                <button type="button" data-go="notes" className="mt-3 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy">Add or edit notes</button>
+              </Card>
+            </div>
+          )}
+          </div>
+          <div data-part="schools" className="flex flex-col gap-5">
           {caseStages.length > 0 && (
             <Card title={appStages.length ? "Case stages" : "Stages"} sub={appStages.length ? "Before applying to schools" : undefined}>
               <div className="flex flex-wrap gap-2">
@@ -407,86 +445,85 @@ export default async function CasePage({ params, searchParams }: {
               </div>
             </Card>
           )}
-
-          <Card title="Tasks">
-            {taskRows.length === 0 && <p className="text-sm text-slate-400">No tasks yet.</p>}
-            <div className="flex flex-col">
-              {[...openTasks, ...doneTasks].map((t) => {
-                const late = !t.done_at && t.due_date < today;
-                const due = t.done_at ? `Done ${fmtDate(t.done_at.slice(0, 10))}` : t.due_date === today ? "Today" : late ? `${daysBetween(t.due_date, today)} days late` : fmtDate(t.due_date);
-                const mayTick = canEdit || (open && t.assigned_to === me.id);
-                const people = [...new Set([...assignable, ...(t.assigned_to ? [t.assigned_to] : [])])];
-                return (
-                  <div key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-100 py-2.5 text-sm">
-                    <form action={toggleTask} className="contents">
-                      <input type="hidden" name="case_id" value={id} />
-                      <input type="hidden" name="task_id" value={t.id} />
-                      <input type="hidden" name="done" value={t.done_at ? "0" : "1"} />
-                      <button type="submit" disabled={!mayTick} aria-label={t.done_at ? `Mark "${t.title}" as not done` : `Mark "${t.title}" as done`}
-                        className={`flex size-5 items-center justify-center rounded border text-xs ${t.done_at ? "border-navy bg-navy text-white" : "border-slate-400 bg-white"} ${mayTick ? "hover:border-navy" : "opacity-50"}`}>
-                        {t.done_at ? "✓" : ""}
-                      </button>
-                    </form>
-                    <span className={`min-w-0 flex-[1_1_240px] ${t.done_at ? "text-slate-400 line-through" : ""}`}>{t.title}</span>
-                    <span className={`text-[13px] ${late ? "font-semibold text-brand-red" : t.due_date === today && !t.done_at ? "font-semibold text-navy" : "text-slate-500"}`}>{due}</span>
-                    <span className="w-16 text-[13px] text-slate-500">{t.assigned_to ? who.get(t.assigned_to) : ""}</span>
-                    {canEdit && (
-                      // The key changes after a save, so the popover comes back closed.
-                      <details key={`${t.title}|${t.due_date}|${t.assigned_to}`} className="relative">
-                        <summary className="cursor-pointer list-none rounded px-1.5 text-[13px] text-navy hover:underline">Edit</summary>
-                        <div className="absolute right-0 z-20 mt-2 flex w-80 flex-col gap-2.5 rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
-                          <form action={updateTask} className="flex flex-col gap-2.5">
-                            <input type="hidden" name="case_id" value={id} />
-                            <input type="hidden" name="task_id" value={t.id} />
-                            <Field label="Task"><input name="title" required defaultValue={t.title} className={inputCls} /></Field>
-                            <div className="flex flex-col gap-1"><span className="text-[13px] font-medium text-slate-600">Due date</span><DatePick name="due_date" defaultValue={t.due_date} label="Due date" /></div>
-                            <Field label="Who does it">
-                              <select name="assigned_to" defaultValue={t.assigned_to ?? ""} className={inputCls}>
-                                {people.map((sid) => <option key={sid} value={sid}>{who.get(sid)}</option>)}
-                              </select>
-                            </Field>
-                            <Submit>Save</Submit>
-                          </form>
-                          <form action={deleteTask} className="border-t border-slate-100 pt-2.5">
-                            <input type="hidden" name="case_id" value={id} />
-                            <input type="hidden" name="task_id" value={t.id} />
-                            <Submit variant="danger" className="w-full">Delete task</Submit>
-                          </form>
-                        </div>
-                      </details>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            {canEdit && (
-              <form action={addTask} className="mt-3.5 flex flex-wrap gap-2">
-                <input type="hidden" name="case_id" value={id} />
-                <input name="title" placeholder="New task, e.g. Send deposit invoice details" aria-label="New task" className={`${inputCls} flex-[1_1_240px] !w-auto`} />
-                <DatePick name="due_date" defaultValue={today} label="Due date" />
-                <select name="assigned_to" aria-label="Assign to" className={`${inputCls} !w-auto`} defaultValue={assignable.includes(me.id) ? me.id : assignable[0]}>
-                  {assignable.map((sid) => <option key={sid} value={sid}>{who.get(sid)}</option>)}
-                </select>
-                <Submit>Add task</Submit>
-              </form>
-            )}
-          </Card>
-
+          </div>
+          <div data-part="work" className="flex flex-col gap-5">
           {!viewer && <SentWorkCard rows={(sentRes.data ?? []) as unknown as SentWork[]} caseId={id} who={who} today={today} />}
-
-          <Card title="History">
-            <div className="flex flex-col gap-2">
-              {history.slice(0, 40).map((h, i) => (
-                <div key={i} className="text-[13px] text-slate-600"><span className="text-slate-400">{when(h.at)} · {h.by ? who.get(h.by) : "System"}</span> · {h.what}</div>
-              ))}
-            </div>
+          </div>
+          <div data-part="details" className="order-last flex flex-col gap-5 md:order-none">
+          <Card>
+            <details>
+              <summary className="flex min-h-8 cursor-pointer list-none items-center justify-between text-base font-semibold text-slate-900">History<span className="text-[13px] font-normal text-slate-500">{history.length} {history.length === 1 ? "line" : "lines"} · Show or hide</span></summary>
+              <div className="mt-3 flex flex-col gap-2">
+                {history.map((h, i) => (
+                  <div key={i} className="text-[13px] text-slate-600"><span className="text-slate-400">{when(h.at)} · {h.by ? who.get(h.by) : "System"}</span> · {h.what}</div>
+                ))}
+              </div>
+            </details>
           </Card>
+          </div>
         </div>
 
-        <aside className="flex min-w-0 flex-[1_1_300px] flex-col gap-5">
+        <aside className="contents min-w-0 flex-[1_1_300px] flex-col gap-5 md:flex">
+          <div data-part="notes" className="flex flex-col gap-5">
           {!viewer && (
             <NotesCard notes={noteRows} caseId={id} meId={me.id} isAdmin={isAdmin} canAdd={isAdmin || onCase} today={today} who={who} />
           )}
+          </div>
+          <div data-part="details" className="flex flex-col gap-5">
+          <Card title="Student and family">
+            <div className="text-sm">{[kase.student.firstname, kase.student.lastname].filter(Boolean).join(" ") || kase.student.codename}</div>
+            {edu0 && <div className="text-[13px] text-slate-500">{edu0.level?.name_en ?? ""} · {edu0.school?.name ?? ""} ({edu0.academic_year})</div>}
+            {phone && <div className="mt-1.5 text-[13px] text-slate-500">{RELATION_WORD[phone.relation] ?? phone.relation} · {phone.value}</div>}
+            {line && <div className="text-[13px] text-slate-500">{RELATION_WORD[line.relation] ?? line.relation} · LINE {line.value}</div>}
+            {/* PDPA consent: shown to everyone on the case; recorded by the case's staff or admin. */}
+            {kase.student.pdpa_consent_date ? (
+              <div className="mt-2 text-[13px] text-emerald-700">✓ PDPA consent · {fmtDate(kase.student.pdpa_consent_date)} · {pdpaByWord(kase.student.pdpa_consent_by)}
+                {kase.student.pdpa_consent_location ? <span className="text-slate-500"> · {kase.student.pdpa_consent_location}</span> : null}</div>
+            ) : (
+              <div className="mt-2"><span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">No PDPA consent yet</span></div>
+            )}
+            {canEditStudent && (
+              <details className="mt-2 text-sm">
+                <summary className="cursor-pointer text-navy">{kase.student.pdpa_consent_date ? "Edit PDPA consent" : "Record consent"}</summary>
+                <form action={savePdpa} className="mt-3 flex flex-col gap-2.5">
+                  <input type="hidden" name="case_id" value={id} />
+                  <input type="hidden" name="student_id" value={kase.student.id} />
+                  <PdpaFields today={today} date={kase.student.pdpa_consent_date} by={kase.student.pdpa_consent_by} location={kase.student.pdpa_consent_location} />
+                  <Submit>Save consent</Submit>
+                </form>
+              </details>
+            )}
+            {canEditStudent && (
+              <details className="mt-2 text-sm">
+                <summary className="cursor-pointer text-navy">Edit student</summary>
+                <form action={updateStudent} className="mt-3 flex flex-col gap-2.5">
+                  <input type="hidden" name="case_id" value={id} />
+                  <input type="hidden" name="student_id" value={kase.student.id} />
+                  <Field label="Nickname *"><input name="nickname" defaultValue={kase.student.nickname} required pattern="[^\(\)（）]*" title="Nickname only, no brackets" className={inputCls} /></Field>
+                  <Field label="First name *"><input name="firstname" defaultValue={kase.student.firstname ?? ""} required className={inputCls} /></Field>
+                  <Field label="Last name"><input name="lastname" defaultValue={kase.student.lastname ?? ""} className={inputCls} /></Field>
+                  <Field label="Contact person">
+                    <select name="relation" defaultValue={(phone ?? line)?.relation ?? "mother"} className={inputCls}>
+                      {Object.entries(RELATION_WORD).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="Phone"><input name="phone" inputMode="tel" defaultValue={phone?.value ?? ""} className={inputCls} /></Field>
+                  <Field label="LINE ID"><input name="line" defaultValue={line?.value ?? ""} className={inputCls} /></Field>
+                  <EducationFields schoolNames={eduLook.schoolNames} levels={eduLook.levels} listId="edit-school-names"
+                    defaultSchool={edu0?.academic_year === academicYear() ? edu0?.school?.name ?? "" : ""}
+                    defaultLevel={edu0?.academic_year === academicYear() ? edu0?.level_id ?? "" : ""} />
+                  <Submit>Save</Submit>
+                </form>
+              </details>
+            )}
+            {(otherCases.data ?? []).length > 0 && (
+              <div className="mt-2 text-[13px] text-slate-500">Other cases:{" "}
+                {((otherCases.data ?? []) as unknown as { id: string; intake: string; category: { name_en: string } }[]).map((o, i) => (
+                  <span key={o.id}>{i ? ", " : ""}<Link href={`/cases/${o.id}`} className="text-navy hover:underline">{o.category.name_en} · {fmtMonth(o.intake)}</Link></span>
+                ))}
+              </div>
+            )}
+          </Card>
           <Card title="Case details">
             {[
               ["Service", kase.category.name_en], ["Intake", fmtMonth(kase.intake)],
@@ -513,7 +550,7 @@ export default async function CasePage({ params, searchParams }: {
               </details>
             )}
             {canEdit && (
-              <details className="mt-2 text-sm">
+              <details id="edit-case" open={sp.edit === "case"} className="mt-2 scroll-mt-20 text-sm">
                 <summary className="cursor-pointer text-navy">Edit case</summary>
                 <form action={updateCase} className="mt-3 flex flex-col gap-2.5">
                   <input type="hidden" name="case_id" value={id} />
@@ -590,64 +627,10 @@ export default async function CasePage({ params, searchParams }: {
               )}
             </Card>
           )}
-
-          <Card title="Student">
-            <div className="text-sm">{kase.student.codename}</div>
-            {edu0 && <div className="text-[13px] text-slate-500">{edu0.level?.name_en ?? ""} · {edu0.school?.name ?? ""} ({edu0.academic_year})</div>}
-            {kase.student.lastname && <div className="text-[13px] text-slate-500">Last name: {kase.student.lastname}</div>}
-            {phone && <div className="mt-1.5 text-[13px] text-slate-500">{RELATION_WORD[phone.relation] ?? phone.relation} · {phone.value}</div>}
-            {line && <div className="text-[13px] text-slate-500">{RELATION_WORD[line.relation] ?? line.relation} · LINE {line.value}</div>}
-            {/* PDPA consent: shown to everyone on the case; recorded by the case's staff or admin. */}
-            {kase.student.pdpa_consent_date ? (
-              <div className="mt-2 text-[13px] text-emerald-700">✓ PDPA consent · {fmtDate(kase.student.pdpa_consent_date)} · {pdpaByWord(kase.student.pdpa_consent_by)}
-                {kase.student.pdpa_consent_location ? <span className="text-slate-500"> · {kase.student.pdpa_consent_location}</span> : null}</div>
-            ) : (
-              <div className="mt-2"><span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">No PDPA consent yet</span></div>
-            )}
-            {canEditStudent && (
-              <details className="mt-2 text-sm">
-                <summary className="cursor-pointer text-navy">{kase.student.pdpa_consent_date ? "Edit PDPA consent" : "Record consent"}</summary>
-                <form action={savePdpa} className="mt-3 flex flex-col gap-2.5">
-                  <input type="hidden" name="case_id" value={id} />
-                  <input type="hidden" name="student_id" value={kase.student.id} />
-                  <PdpaFields today={today} date={kase.student.pdpa_consent_date} by={kase.student.pdpa_consent_by} location={kase.student.pdpa_consent_location} />
-                  <Submit>Save consent</Submit>
-                </form>
-              </details>
-            )}
-            {canEditStudent && (
-              <details className="mt-2 text-sm">
-                <summary className="cursor-pointer text-navy">Edit student</summary>
-                <form action={updateStudent} className="mt-3 flex flex-col gap-2.5">
-                  <input type="hidden" name="case_id" value={id} />
-                  <input type="hidden" name="student_id" value={kase.student.id} />
-                  <Field label="Nickname *"><input name="nickname" defaultValue={kase.student.nickname} required pattern="[^\(\)（）]*" title="Nickname only, no brackets" className={inputCls} /></Field>
-                  <Field label="First name *"><input name="firstname" defaultValue={kase.student.firstname ?? ""} required className={inputCls} /></Field>
-                  <Field label="Last name"><input name="lastname" defaultValue={kase.student.lastname ?? ""} className={inputCls} /></Field>
-                  <Field label="Contact person">
-                    <select name="relation" defaultValue={(phone ?? line)?.relation ?? "mother"} className={inputCls}>
-                      {Object.entries(RELATION_WORD).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-                    </select>
-                  </Field>
-                  <Field label="Phone"><input name="phone" inputMode="tel" defaultValue={phone?.value ?? ""} className={inputCls} /></Field>
-                  <Field label="LINE ID"><input name="line" defaultValue={line?.value ?? ""} className={inputCls} /></Field>
-                  <EducationFields schoolNames={eduLook.schoolNames} levels={eduLook.levels} listId="edit-school-names"
-                    defaultSchool={edu0?.academic_year === academicYear() ? edu0?.school?.name ?? "" : ""}
-                    defaultLevel={edu0?.academic_year === academicYear() ? edu0?.level_id ?? "" : ""} />
-                  <Submit>Save</Submit>
-                </form>
-              </details>
-            )}
-            {(otherCases.data ?? []).length > 0 && (
-              <div className="mt-2 text-[13px] text-slate-500">Other cases:{" "}
-                {((otherCases.data ?? []) as unknown as { id: string; intake: string; category: { name_en: string } }[]).map((o, i) => (
-                  <span key={o.id}>{i ? ", " : ""}<Link href={`/cases/${o.id}`} className="text-navy hover:underline">{o.category.name_en} · {fmtMonth(o.intake)}</Link></span>
-                ))}
-              </div>
-            )}
-          </Card>
+          </div>
         </aside>
       </div>
+      </CaseParts>
     </AppShell>
   );
 }
