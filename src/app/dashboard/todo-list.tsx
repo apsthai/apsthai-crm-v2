@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { inputCls } from "@/components/fields";
-import { type Kind, nextStep, tick } from "./actions";
+import { accept, type Kind, nextStep, tick } from "./actions";
 
 export type Todo = {
   key: string; kind: Kind; id: string; title: string; sub: string; href: string; due: string; late: boolean;
@@ -11,6 +11,7 @@ export type Todo = {
 };
 type Row = { item: Todo; step: "ask" | "done"; next?: string; when?: string };
 
+// Work that was just sent has no box to tick: it is accepted first, here or on its own page.
 // Tick a line when it is done. A task then asks for the next step, so the case does not get forgotten.
 export function TodoList({ items, days, empty }: { items: Todo[]; days: { label: string; date: string }[]; empty?: string }) {
   const [acted, setActed] = useState<Record<string, Row>>({});
@@ -31,16 +32,22 @@ export function TodoList({ items, days, empty }: { items: Todo[]; days: { label:
         return (
           <li key={t.key} className="border-b border-slate-100 last:border-0">
             {!r ? (
-              <div className="flex items-center gap-3 py-1">
-                <button type="button" disabled={busy} aria-label={`Mark as done: ${t.title}`} title="Mark as done"
+              <div className="flex flex-wrap items-center gap-x-3 py-1">
+                {!t.fresh && <button type="button" disabled={busy} aria-label={`Mark as done: ${t.title}`} title="Mark as done"
                   onClick={() => run(() => tick(t.kind, t.id, true), () => put(t.key, { item: t, step: t.kind === "task" && t.caseId ? "ask" : "done" }))}
-                  className="-ml-3 flex size-11 flex-none items-center justify-center disabled:opacity-50"><span className="block size-[22px] rounded-md border-2 border-slate-400 bg-white" /></button>
-                <Link href={t.href} className="min-w-0 flex-1 py-2 text-sm">
-                  <span className="block font-medium break-words text-slate-900">{t.title}</span>
+                  className="-ml-3 flex size-11 flex-none items-center justify-center disabled:opacity-50"><span className="block size-[22px] rounded-md border-2 border-slate-400 bg-white" /></button>}
+                <Link href={t.href} className="group min-w-0 flex-1 py-2 text-sm">
+                  <span className="block font-medium break-words text-navy group-hover:underline">{t.title}</span>
                   <span className="block text-[13px] text-slate-500">{t.sub}</span>
                 </Link>
                 {t.fresh && <span className="rounded-full bg-navy px-2 py-0.5 text-xs font-semibold text-white">New</span>}
                 <span className={`flex-none text-right text-[13px] ${t.late ? "font-semibold text-brand-red" : "text-slate-500"}`}>{t.due}</span>
+                {t.kind === "work" && (
+                  <span className="flex w-full gap-2 pb-2 sm:w-auto sm:py-1.5">
+                    {t.fresh && <button type="button" disabled={busy} onClick={() => run(() => accept(t.id), () => {})} className="min-h-10 flex-1 rounded-lg bg-navy px-4 text-sm font-medium text-white hover:bg-navy-dark disabled:opacity-50 sm:flex-none">Accept</button>}
+                    <Link href={t.href} aria-label={`Open: ${t.title}`} className="flex min-h-10 flex-1 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-navy hover:border-navy sm:flex-none">Open</Link>
+                  </span>
+                )}
               </div>
             ) : r.step === "ask" ? <Ask t={t} days={days} busy={busy} undo={undo}
               skip={() => put(t.key, { item: t, step: "done" })}
