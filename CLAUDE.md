@@ -89,6 +89,11 @@ The database in Supabase was kept and is the source of truth.
 - It can hold contact details, so the viewer never sees it (like Notes), not in the change log either. `anonymize_student` deletes it.
 - `sent_work_seen` is only "when did I last open this", so it has no ChangeLog trigger.
 
+## Team usage and notices (Dec 2026)
+- `/team` is for admin only. `staff_days` keeps the days somebody opened the CRM and the last time that day, for 60 days. Never record
+  pages, clicks or hours. `staff_days` and `notice_reads` have no ChangeLog trigger on purpose.
+- A notice stays on the team's Today until each person presses "I have read this".
+
 ## Roles
 - `staff`: own cases. `admin`: everything. `viewer` (owner-approved 18 Nov 2026, for the advisor): sees every page admin sees,
   changes nothing, never sees contact details. In the database a restrictive policy on every table refuses any insert,

@@ -1,0 +1,137 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { AppShell, Card, Tile, TodayTabs } from "@/components/app-shell";
+import { DeleteButton } from "@/components/delete-button";
+import { Field, inputCls } from "@/components/fields";
+import { Flash } from "@/components/flash";
+import { Submit } from "@/components/submit";
+import { getMe, notLeft } from "@/lib/auth";
+import { addDays, daysBetween, fmtDate, todayBangkok } from "@/lib/dates";
+import { loadWorkload, personLoad } from "@/lib/workload";
+import { deleteNotice, saveNotice } from "./actions";
+
+const WORK_DAYS = 5;
+const bkk = (ts: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", ...o }).format(new Date(ts));
+const dayOf = (ts: string) => bkk(ts, { year: "numeric", month: "2-digit", day: "2-digit" });
+const weekday = (iso: string) => new Date(`${iso}T00:00:00Z`).getUTCDay();
+
+// Who uses the CRM and what is left to do. Admin only. Shows days opened and work left, not hours or clicks.
+export default async function TeamPage({ searchParams }: { searchParams: Promise<{ notice?: string; ok?: string; err?: string }> }) {
+  const { supabase: sb, me } = await getMe();
+  if (me.role !== "admin") redirect("/dashboard");
+  const sp = await searchParams;
+  const today = todayBangkok();
+  const monday = addDays(today, -((weekday(today) + 6) % 7));
+  const [staffRes, daysRes, sentRes, noticeRes, load] = await Promise.all([
+    sb.from("staff").select("id, codename, employment, created_at").eq("active", true).eq("role", "staff").not("auth_user_id", "is", null).or(notLeft(today)).order("codename"),
+    sb.from("staff_days").select("staff_id, day, last_at").order("day", { ascending: false }),
+    sb.from("sent_work").select("created_at").gte("created_at", `${addDays(monday, -7)}T00:00:00+07:00`),
+    sb.from("notices").select("id, body, created_at, reads:notice_reads(staff_id)").order("created_at", { ascending: false }),
+    loadWorkload(sb, today),
+  ]);
+  for (const r of [staffRes, daysRes, sentRes, noticeRes]) if (r.error) throw new Error(r.error.message);
+  const team = (staffRes.data ?? []) as { id: string; codename: string; employment: string; created_at: string }[];
+  const days = (daysRes.data ?? []) as { staff_id: string; day: string; last_at: string }[];
+  const notices = (noticeRes.data ?? []) as { id: string; body: string; created_at: string; reads: { staff_id: string }[] }[];
+
+  // The last 5 working days, today included. Before the counting started there is nothing to count.
+  const since = days.reduce((a, d) => (d.day < a ? d.day : a), today);
+  const workDays: string[] = [];
+  for (let d = today; workDays.length < WORK_DAYS && d >= since; d = addDays(d, -1)) if (![0, 6].includes(weekday(d))) workDays.push(d);
+
+  // People a notice was meant for: who already had a place in the team when it was sent.
+  const meant = (n: { created_at: string }) => team.filter((s) => s.created_at <= n.created_at);
+  const hasRead = (n: { reads: { staff_id: string }[] }, id: string) => n.reads.some((r) => r.staff_id === id);
+  const latest = notices[0];
+  const unread = latest ? meant(latest).filter((s) => !hasRead(latest, s.id)) : [];
+
+  const rows = team.map((s) => {
+    const mine = days.filter((d) => d.staff_id === s.id);
+    const last = mine[0];
+    const ago = last ? daysBetween(last.day, today) : null;
+    return { ...s, ...personLoad(load, s.id, today), ago,
+      last: !last ? "Not yet" : ago === 0 ? `Today, ${bkk(last.last_at, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}` : ago === 1 ? "Yesterday" : `${ago} days ago`,
+      used: workDays.filter((d) => mine.some((m) => m.day === d)).length,
+      notice: !latest || !meant(latest).includes(s) ? "-" : hasRead(latest, s.id) ? "Read" : "Not yet" };
+  });
+  const late = rows.reduce((a, r) => a + r.late, 0);
+  const most = Math.max(0, ...rows.map((r) => r.late));
+  const sent = (sentRes.data ?? []).map((w) => dayOf(w.created_at as string));
+  const thisWeek = sent.filter((d) => d >= monday).length;
+  const editing = notices.find((n) => n.id === sp.notice);
+  const form = sp.notice === "new" || editing;
+
+  const th = "border-b border-slate-200 px-3 py-2 text-left text-xs font-semibold tracking-wide text-slate-500 uppercase";
+  const td = "border-b border-slate-100 px-3 py-2.5";
+  return (
+    <AppShell active="/team">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-slate-900">Team usage</h1>
+          <p className="mt-1 text-sm text-slate-500">Only Admin sees this page.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link href="/team?notice=new#notices" className="rounded-lg bg-navy px-4 py-2 text-sm font-medium text-white hover:bg-navy-dark">+ New notice</Link>
+          <TodayTabs active="/team" />
+        </div>
+      </div>
+      <Flash ok={sp.ok} err={sp.err} />
+
+      <div className="flex flex-wrap gap-3">
+        <Tile label="Opened the CRM today" value={`${rows.filter((r) => r.ago === 0).length} of ${team.length}`} sub="Everyone in the team with a login" />
+        <Tile label="Work sent in the CRM this week" value={String(thisWeek)} sub={`${sent.length - thisWeek} in the week before`} />
+        <Tile label="Late work" value={String(late)} sub={late > 1 && most > 1 ? `${most} of it with one person` : "Tasks and sent work past their date"} tone={late ? "red" : "ink"} />
+        <Tile label="Latest notice not read" value={String(unread.length)} sub={unread.length ? unread.map((s) => s.codename).join(", ") : latest ? "Everyone has read it" : "No notice yet"} />
+      </div>
+
+      <Card>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] border-collapse text-sm">
+            <thead><tr><th className={th}>Name</th><th className={th}>Last opened</th><th className={th}>Days used, last {WORK_DAYS} working days</th><th className={th}>Open work</th><th className={th}>Late</th><th className={th}>Latest notice</th></tr></thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id}>
+                  <td className={td}><Link href={`/reminders?staff=${r.id}`} className="font-semibold text-navy hover:underline">{r.codename}</Link><div className="text-[13px] text-slate-500">{r.employment === "part_time" ? "Part-time" : "Full-time"}</div></td>
+                  <td className={td}><span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${r.ago === 0 ? "bg-emerald-50 text-emerald-700" : r.ago !== null && r.ago <= 3 ? "bg-navy-50 text-navy" : "bg-amber-50 text-amber-800"}`}>{r.last}</span></td>
+                  <td className={td}>{r.used} of {workDays.length}</td>
+                  <td className={td}>{r.open}</td>
+                  <td className={`${td} ${r.late ? "font-semibold text-brand-red" : ""}`}>{r.late}</td>
+                  <td className={td}>{r.notice}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-[13px] text-slate-500">Shows days opened and work left, not hours or clicks. {days.length ? `Counted since ${fmtDate(since)}. ` : ""}Public holidays count as working days.</p>
+      </Card>
+
+      <section id="notices">
+        <Card title="Notices" sub="A notice stays on everyone's Today until they press I have read this.">
+          {form && (
+            <form key={editing?.id ?? "new"} action={saveNotice} className="mb-4 flex flex-wrap items-end gap-2 rounded-lg bg-slate-50 p-3">
+              {editing && <input type="hidden" name="id" value={editing.id} />}
+              <Field label={editing ? "Edit notice" : "New notice"} className="flex-[1_1_320px]"><textarea name="body" required rows={2} maxLength={500} defaultValue={editing?.body} placeholder="What the team needs to know" className={inputCls} /></Field>
+              <Link href="/team#notices" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-navy hover:border-navy">Cancel</Link>
+              <Submit>{editing ? "Save changes" : "Send"}</Submit>
+            </form>
+          )}
+          {notices.length === 0 ? <p className="py-2 text-sm text-slate-400">No notices yet.</p> : (
+            <div className="flex flex-col">
+              {notices.map((n) => (
+                <div key={n.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-100 py-3 text-sm last:border-0">
+                  <p className="min-w-0 flex-[1_1_300px] break-words whitespace-pre-wrap">{n.body}</p>
+                  <span className="text-[13px] text-slate-500">{fmtDate(dayOf(n.created_at))}</span>
+                  <span className="text-[13px] text-slate-500">Read by {meant(n).filter((s) => hasRead(n, s.id)).length} of {meant(n).length}</span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <Link href={`/team?notice=${n.id}#notices`} aria-label={`Edit: ${n.body}`} className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs text-navy hover:border-navy">Edit</Link>
+                    <DeleteButton action={deleteNotice} fields={{ id: n.id }} question="Delete this notice?" small />
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </section>
+    </AppShell>
+  );
+}
