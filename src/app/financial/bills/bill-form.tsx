@@ -9,11 +9,12 @@ import { n2 } from "@/lib/fin";
 import { saveBill } from "./actions";
 
 export type Bill = {
-  id: string; supplier: string; no: string; paidOn: string; total: number; thb: number; noTax: boolean; pp36: number | null; pnd54: number | null;
+  id: string; supplier: string; no: string; paidOn: string; currency: string; total: number; thb: number; noTax: boolean; pp36: number | null; pnd54: number | null;
   lines: { label: string; activity: string; amount: number }[];
 };
 type Line = { key: number; label: string; activity: string; amount: string };
 
+const CURRENCIES = ["GBP", "USD", "EUR", "SGD", "AUD", "NZD", "CAD", "CHF", "JPY", "CNY", "HKD"];
 const toNum = (t: string) => { const n = Number(t.replace(/,/g, "").trim() || 0); return Number.isFinite(n) ? n : NaN; };
 const cents = (t: string) => Math.round(toNum(t) * 100) || 0;
 const f = (c: number) => n2(c / 100);
@@ -22,13 +23,14 @@ const card = "flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-
 const h2 = "text-base font-semibold text-slate-900";
 const NEW = "new supplier";
 
-export function BillForm({ bill: b, activities, suppliers, today }: { bill?: Bill; activities: { id: string; name: string }[]; suppliers: string[]; today: string }) {
+export function BillForm({ bill: b, activities, suppliers, today }: { bill?: Bill; activities: { id: string; name: string }[]; suppliers: { name: string; currency: string }[]; today: string }) {
   const [error, action, busy] = useActionState(saveBill, null);
   const [msg, setMsg] = useState("");
-  const [pick, setPick] = useState(b?.supplier ?? suppliers[0] ?? NEW);
+  const [pick, setPick] = useState(b?.supplier ?? suppliers[0]?.name ?? NEW);
   const [typed, setTyped] = useState("");
   const [no, setNo] = useState(b?.no ?? "");
   const [paidOn, setPaidOn] = useState(b?.paidOn ?? today);
+  const [currency, setCurrency] = useState(b?.currency ?? suppliers[0]?.currency ?? "GBP");
   const [total, setTotal] = useState(b ? n2(b.total) : "");
   const [thb, setThb] = useState(b ? n2(b.thb) : "");
   const [noTax, setNoTax] = useState(b?.noTax ?? false);
@@ -68,7 +70,7 @@ export function BillForm({ bill: b, activities, suppliers, today }: { bill?: Bil
     if (bad) return;
     const taxOf = (t: string) => (noTax || !t.trim() ? null : cents(t) / 100);
     startTransition(() => action({
-      id: b?.id ?? null, supplier: pick === NEW ? typed.trim() : pick, no: no.trim(), paidOn, total: bill / 100, thb: cents(thb) / 100, noTax, pp36: taxOf(pp), pnd54: taxOf(pnd),
+      id: b?.id ?? null, supplier: pick === NEW ? typed.trim() : pick, no: no.trim(), paidOn, currency, total: bill / 100, thb: cents(thb) / 100, noTax, pp36: taxOf(pp), pnd54: taxOf(pnd),
       lines: lines.map((l) => ({ label: l.label.trim(), activity_id: l.activity, amount: cents(l.amount) / 100 })),
     }));
   };
@@ -81,13 +83,14 @@ export function BillForm({ bill: b, activities, suppliers, today }: { bill?: Bil
         <h2 className={h2}>{b ? `1. Edit the bill: ${b.no}` : "1. The bill"}</h2>
         <div className="flex flex-wrap gap-3">
           <Field label="Supplier" className="flex-[1_1_170px]">
-            <select value={pick} onChange={(e) => edit(setPick)(e.target.value)} className={inputCls}>{suppliers.map((s) => <option key={s} value={s}>{s}</option>)}<option value={NEW}>New supplier</option></select>
+            <select value={pick} onChange={(e) => { const s = suppliers.find((x) => x.name === e.target.value); edit(setPick)(e.target.value); if (s) setCurrency(s.currency); }} className={inputCls}>{suppliers.map((s) => <option key={s.name} value={s.name}>{s.name}</option>)}<option value={NEW}>New supplier</option></select>
           </Field>
           {pick === NEW && <Field label="Name of the supplier" className="flex-[1_1_170px]"><input value={typed} onChange={(e) => edit(setTyped)(e.target.value)} maxLength={120} className={inputCls} /></Field>}
           <Field label="Bill no." className="flex-[1_1_140px]"><input value={no} onChange={(e) => edit(setNo)(e.target.value)} maxLength={80} className={inputCls} /></Field>
           <div className="flex flex-col gap-1"><span className="text-[13px] font-medium text-slate-600">Paid on</span><DatePick name="paid_on" defaultValue={paidOn} label="Paid on" onChange={edit(setPaidOn)} /></div>
-          <Field label="Bill total (GBP)" className="flex-[1_1_120px]"><input value={total} onChange={(e) => edit(setTotal)(e.target.value)} inputMode="decimal" placeholder="0.00" className={`${inputCls} text-right`} /></Field>
-          <Field label="THB that left the bank" className="flex-[1_1_150px]"><input value={thb} onChange={(e) => edit(setThb)(e.target.value)} inputMode="decimal" placeholder="0.00" className={`${inputCls} text-right`} /></Field>
+          <Field label="Currency" className="w-28"><select value={currency} onChange={(e) => edit(setCurrency)(e.target.value)} className={inputCls}>{[...new Set([...CURRENCIES, currency])].map((c) => <option key={c}>{c}</option>)}</select></Field>
+          <Field label={`Bill total (${currency})`} className="flex-[1_1_120px]"><input value={total} onChange={(e) => edit(setTotal)(e.target.value)} inputMode="decimal" placeholder="0.00" className={`${inputCls} text-right`} /></Field>
+          <Field label="THB that left the bank" className="max-w-60 flex-[1_1_150px]"><input value={thb} onChange={(e) => edit(setThb)(e.target.value)} inputMode="decimal" placeholder="0.00" className={`${inputCls} text-right`} /></Field>
         </div>
       </section>
 
@@ -108,14 +111,14 @@ export function BillForm({ bill: b, activities, suppliers, today }: { bill?: Bil
           <button type="button" onClick={() => { edit(setLines)([...lines, { key: nextKey, label: "", activity: first, amount: "" }]); setNextKey(nextKey + 1); }} className={ghost}>+ Add line</button>
         </div>
         <div>
-          <div className={`hidden border-b border-slate-200 pb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase ${cols}`}><span>Line on the bill</span><span>Activity</span><span className="text-right">GBP</span><span className="text-right">THB</span><span className="text-right">Tax share</span><span className="text-right">Total cost</span><span /></div>
+          <div className={`hidden border-b border-slate-200 pb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase ${cols}`}><span>Line on the bill</span><span>Activity</span><span className="text-right">{currency}</span><span className="text-right">THB</span><span className="text-right">Tax share</span><span className="text-right">Total cost</span><span /></div>
           {lines.map((l, i) => (
             <div key={l.key} className={`flex flex-col gap-2 border-b border-slate-100 py-3 sm:py-2 ${cols}`}>
               <input aria-label={`Line ${i + 1}: name`} value={l.label} onChange={(e) => setLine(l.key, { label: e.target.value })} maxLength={200} placeholder="As on the bill" className={inputCls} />
               <select aria-label={`Line ${i + 1}: activity`} value={l.activity} onChange={(e) => setLine(l.key, { activity: e.target.value })} className={inputCls}>
                 {!l.activity && <option value="">Choose</option>}{activities.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
               </select>
-              <input aria-label={`Line ${i + 1}: GBP`} value={l.amount} onChange={(e) => setLine(l.key, { amount: e.target.value })} inputMode="decimal" placeholder="GBP" className={`${inputCls} text-right`} />
+              <input aria-label={`Line ${i + 1}: amount`} value={l.amount} onChange={(e) => setLine(l.key, { amount: e.target.value })} inputMode="decimal" placeholder={currency} className={`${inputCls} text-right`} />
               {money("THB", f(T[i]))}{money("Tax share", f(X[i]))}{money("Total cost", f(T[i] + X[i]), true)}
               <span className="sm:text-right">{lines.length > 1 && asking !== l.key && <button type="button" aria-label={`Delete line ${i + 1}`} onClick={() => (l.label.trim() || l.amount ? setAsking(l.key) : drop(l.key))} className={ghost}>Delete</button>}</span>
               {asking === l.key && (
@@ -127,8 +130,8 @@ export function BillForm({ bill: b, activities, suppliers, today }: { bill?: Bil
           ))}
           <div className="flex flex-wrap items-center justify-between gap-3 pt-3 text-sm">
             <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${match ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-800"}`}>
-              {match ? "Matches the bill" : !bill ? "Type the bill total" : sum < bill ? `GBP ${f(bill - sum)} left` : `GBP ${f(sum - bill)} too much`}</span>
-            <span>GBP <b>{f(sum)}</b> · THB {f(T.reduce((x, v) => x + v, 0))} + tax {f(X.reduce((x, v) => x + v, 0))} = <b>฿{f(T.reduce((x, v) => x + v, 0) + X.reduce((x, v) => x + v, 0))}</b></span>
+              {match ? "Matches the bill" : !bill ? "Type the bill total" : sum < bill ? `${currency} ${f(bill - sum)} left` : `${currency} ${f(sum - bill)} too much`}</span>
+            <span>{currency} <b>{f(sum)}</b> · THB {f(T.reduce((x, v) => x + v, 0))} + tax {f(X.reduce((x, v) => x + v, 0))} = <b>฿{f(T.reduce((x, v) => x + v, 0) + X.reduce((x, v) => x + v, 0))}</b></span>
           </div>
         </div>
         <p className="text-[13px] text-slate-500">The lines must add up to the bill before it can be saved. THB and tax are shared by the amount of each line.</p>
