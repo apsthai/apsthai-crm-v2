@@ -411,7 +411,103 @@ end $$;
 revoke execute on function public.delete_supplier_bill(uuid) from public, anon;
 grant execute on function public.delete_supplier_bill(uuid) to authenticated;
 
--- ===== Money in: an activity is now chosen, not typed. Otherwise the same as before.
+-- ===== Payouts: an invoice can be paid into an activity (US Application). The case's staff get no commission on it.
+CREATE OR REPLACE FUNCTION public.generate_payouts(p_cycle text, p_period_start date)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  sch public.payout_schedules; r public.payout_rules; x record; s record;
+  n_staff int; amt numeric; pid uuid; created int := 0; pay date; partner_pay date;
+begin
+  if not public.is_admin() then raise exception 'Only admin can generate payouts'; end if;
+  select * into sch from public.payout_schedules where cycle = p_cycle and period_start = p_period_start;
+  if sch.id is null then raise exception 'No payout schedule for % starting %', p_cycle, p_period_start; end if;
+  pay := public.open_pay_date(p_cycle, sch.period_start);
+  partner_pay := public.open_partner_pay_date(sch.period_start);
+
+  for x in
+    select pl.id as pl_id, pl.revenue_ex_vat, p.kind, rv.id as rv_id, rv.type, c.id as case_id, c.sub_agent_id, c.sub_agent_pct
+    from public.payment_lines pl
+    join public.payments p on p.id = pl.payment_id
+    join public.receivables rv on rv.id = pl.receivable_id
+    join public.cases c on c.id = rv.case_id
+    where p.received_date between sch.period_start and sch.period_end and rv.type <> 'refund'
+  loop
+    r := public.rule_for(x.case_id, x.type);
+    -- Money of an activity is shared when the activity is closed, never as commission too.
+    if r.id is not null and x.kind <> 'activity' and r.cycle = p_cycle and r.count_when = 'payment' and r.method <> 'manual' then
+      if r.recipient = 'team' then
+        select count(*) into n_staff from public.team_members where team_id = r.team_id and not public.has_left(staff_id, sch.period_start);
+      else
+        select count(*) into n_staff from public.case_staff where case_id = x.case_id and end_date is null and not public.has_left(staff_id, sch.period_start);
+      end if;
+      if n_staff > 0 and not (r.method = 'fixed_per_case' and exists (
+            select 1 from public.payout_lines l where l.payout_rule_id = r.id and l.case_id = x.case_id)) then
+        for s in
+          select tm.staff_id from public.team_members tm where r.recipient = 'team' and tm.team_id = r.team_id and not public.has_left(tm.staff_id, sch.period_start)
+          union all
+          select cs.staff_id from public.case_staff cs where r.recipient = 'case_staff' and cs.case_id = x.case_id and cs.end_date is null and not public.has_left(cs.staff_id, sch.period_start)
+        loop
+          continue when exists (select 1 from public.payout_lines l join public.payouts po on po.id = l.payout_id
+                                where l.payment_line_id = x.pl_id and l.payout_rule_id = r.id and po.staff_id = s.staff_id);
+          amt := case when r.method = 'percent' then round(x.revenue_ex_vat * r.value / 100 / n_staff, 2)
+                      else round(r.value / n_staff, 2) end;
+          continue when amt = 0;
+          pid := public.get_open_payout('staff', s.staff_id, null, pay);
+          insert into public.payout_lines (payout_id, line_type, payout_rule_id, case_id, payment_line_id, base_thb, share, amount)
+          values (pid, 'commission', r.id, x.case_id, x.pl_id, x.revenue_ex_vat, round(1.0 / n_staff, 6), amt);
+          created := created + 1;
+        end loop;
+      end if;
+    end if;
+
+    if x.sub_agent_id is not null and coalesce(x.sub_agent_pct, 0) > 0 and not exists (
+         select 1 from public.payout_lines l where l.payment_line_id = x.pl_id and l.line_type = 'sub_agent') then
+      pid := public.get_open_payout('partner', null, x.sub_agent_id, partner_pay);
+      insert into public.payout_lines (payout_id, line_type, case_id, payment_line_id, base_thb, share, amount)
+      values (pid, 'sub_agent', x.case_id, x.pl_id, round(x.revenue_ex_vat * 1.07, 2), x.sub_agent_pct / 100,
+              round(x.revenue_ex_vat * 1.07 * x.sub_agent_pct / 100, 2));
+      created := created + 1;
+    end if;
+  end loop;
+
+  for x in
+    select distinct on (su.case_id, su.stage_id) su.id as su_id, su.case_id, su.stage_id
+    from public.stage_updates su
+    where su.status = 'completed' and su.date between sch.period_start and sch.period_end
+    order by su.case_id, su.stage_id, su.date
+  loop
+    for r in select pr.* from public.payout_rules pr join public.cases c on c.id = x.case_id
+             where pr.category_id = c.category_id and pr.count_when = 'stage' and pr.count_stage_id = x.stage_id
+               and pr.cycle = p_cycle and pr.method <> 'manual' and pr.effective_intake <= c.intake
+             order by pr.effective_intake desc limit 1
+    loop
+      continue when exists (select 1 from public.payout_lines l where l.payout_rule_id = r.id and l.case_id = x.case_id);
+      if r.recipient = 'team' then
+        select count(*) into n_staff from public.team_members where team_id = r.team_id and not public.has_left(staff_id, sch.period_start);
+      else
+        select count(*) into n_staff from public.case_staff where case_id = x.case_id and end_date is null and not public.has_left(staff_id, sch.period_start);
+      end if;
+      continue when n_staff = 0;
+      for s in
+        select tm.staff_id from public.team_members tm where r.recipient = 'team' and tm.team_id = r.team_id and not public.has_left(tm.staff_id, sch.period_start)
+        union all
+        select cs.staff_id from public.case_staff cs where r.recipient = 'case_staff' and cs.case_id = x.case_id and cs.end_date is null and not public.has_left(cs.staff_id, sch.period_start)
+      loop
+        pid := public.get_open_payout('staff', s.staff_id, null, pay);
+        insert into public.payout_lines (payout_id, line_type, payout_rule_id, case_id, stage_update_id, share, amount)
+        values (pid, 'commission', r.id, x.case_id, x.su_id, round(1.0 / n_staff, 6), round(r.value / n_staff, 2));
+        created := created + 1;
+      end loop;
+    end loop;
+  end loop;
+  return created;
+end $function$;
+
+-- ===== Money in: an activity is now chosen, not typed, and its money can pay an invoice. Otherwise the same as before.
 -- p_parts: [{kind, amount, invoice_id, lines: [{receivable_id, amount}], case_id, activity_id, what}]
 create or replace function public.save_receipt(
   p_id uuid, p_no text, p_date date, p_payer text, p_amount numeric, p_wht numeric, p_parts jsonb) returns uuid
@@ -477,7 +573,8 @@ begin
     -- Tax withheld is shared by the size of each part, to the satang.
     w := round(v_wht * (cum + amt) / p_amount, 2) - round(v_wht * cum / p_amount, 2);
     cum := cum + amt;
-    if k = 'commission' then
+    if k = 'activity' and x.e->>'invoice_id' is not null and x.e->>'activity_id' is null then raise exception 'Choose the activity'; end if;
+    if k = 'commission' or (k = 'activity' and x.e->>'invoice_id' is not null) then
       select * into inv from public.invoices where id = (x.e->>'invoice_id')::uuid for update;
       if inv.id is null then raise exception 'Choose the invoice'; end if;
       if inv.status not in ('issued', 'partially_paid') then raise exception 'Invoice % is not waiting for money', coalesce(inv.invoice_no, '(draft)'); end if;
@@ -534,7 +631,7 @@ begin
   end loop;
 
   -- Work out the commission straight away.
-  if exists (select 1 from jsonb_array_elements(p_parts) e where e->>'kind' = 'commission' or (e->>'kind' = 'visa' and e->>'case_id' is not null)) then
+  if exists (select 1 from jsonb_array_elements(p_parts) e where e->>'kind' = 'commission' or e->>'invoice_id' is not null or (e->>'kind' = 'visa' and e->>'case_id' is not null)) then
     perform public.generate_payouts('next_month', date_trunc('month', p_date)::date);
   end if;
   perform public.recount_visa(old_cases);

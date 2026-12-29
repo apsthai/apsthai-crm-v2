@@ -116,7 +116,7 @@ export default async function MoneyInPage({ searchParams }: { searchParams: Prom
   const what = (p: PartRow) => {
     if (p.kind === "commission") return p.invoice && <Link href={`/financial/invoices/${p.invoice.id}`} className="text-navy hover:underline">{p.invoice.invoice_no}</Link>;
     if (p.kind === "visa") return p.kase ? <Link href={`/cases/${p.kase.id}`} className="text-navy hover:underline">{p.kase.student?.codename}</Link> : <span className="text-amber-800">{WAITING}</span>;
-    if (p.activity) return <Link href={`/activities/${p.activity.id}`} className="text-navy hover:underline">{p.activity.name}</Link>;
+    if (p.activity) return <><Link href={`/activities/${p.activity.id}`} className="text-navy hover:underline">{p.activity.name}</Link>{p.invoice && <> · <Link href={`/financial/invoices/${p.invoice.id}`} className="text-navy hover:underline">{p.invoice.invoice_no}</Link></>}</>;
     return p.kind === "activity" ? <>{p.what}<span className="block text-amber-800">Not linked to an activity yet</span></> : p.what;
   };
   const form: EditReceipt | undefined = editing && {
