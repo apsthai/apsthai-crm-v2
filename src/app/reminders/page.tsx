@@ -50,11 +50,6 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
           const label = d > 0 ? `${d} ${d === 1 ? "day" : "days"} late` : d === 0 ? "Today" : fmtDate(t.due_date);
           return (
             <div key={t.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-slate-100 py-3 text-sm">
-              <form action={doneTask} className="contents">
-                {hidden}<input type="hidden" name="task_id" value={t.id} />
-                <button type="submit" aria-label={`Mark "${t.title}" as done`} title="Mark as done"
-                  className="flex size-5 flex-none items-center justify-center rounded border border-slate-400 bg-white text-xs hover:border-navy" />
-              </form>
               <div className="min-w-0 flex-[1_1_260px]">
                 <div className="font-medium">{t.title}</div>
                 <div className="text-[13px] text-slate-500">
@@ -64,7 +59,11 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
               <span className={`rounded-md px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${d > 0 ? "bg-red-50 text-brand-red" : d === 0 ? "bg-navy-50 text-navy" : "text-slate-500"}`}>{label}</span>
               {d > LATE_FOR_ADMIN && <span className="rounded-md bg-brand-red px-2 py-0.5 text-xs font-semibold whitespace-nowrap text-white">Over a week · Admin sees it</span>}
               {!scope && <span className="w-16 text-[13px] text-slate-500">{t.assigned_to ? who.get(t.assigned_to) ?? "" : ""}</span>}
-              <div className="flex gap-1.5">
+              <div className="flex flex-wrap gap-1.5">
+                <form action={doneTask}>
+                  {hidden}<input type="hidden" name="task_id" value={t.id} />
+                  <button type="submit" data-edit aria-label={`Mark as done: ${t.title}`} className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-navy hover:border-navy">Mark as done</button>
+                </form>
                 {[[1, "+1 day"], [7, "+1 week"]].map(([days, text]) => (
                   <form key={days} action={moveTask}>
                     {hidden}<input type="hidden" name="task_id" value={t.id} /><input type="hidden" name="days" value={days} />
@@ -109,7 +108,7 @@ export default async function RemindersPage({ searchParams }: { searchParams: Pr
         <Tile label={`Untouched ${QUIET_DAYS} days`} value={String(quiet.length)} sub="Active cases with no update" />
       </div>
 
-      <Card title="Late and today" sub="Oldest first. Tick when done, or move it if it has to wait.">
+      <Card title="Late and today" sub="Oldest first. Mark it as done, or move it if it has to wait.">
         {taskList([...late, ...dueToday], "Nothing late or due today.")}
       </Card>
 
