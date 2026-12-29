@@ -94,8 +94,8 @@ export function BillForm({ bill: b, activities, suppliers, today }: { bill?: Bil
       <section className={card}>
         <h2 className={h2}>2. Tax paid by APSthai for this bill</h2>
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="PP36 (ภ.พ.36)" className="w-40"><input value={noTax ? "" : pp} onChange={(e) => edit(setPp)(e.target.value)} disabled={noTax} inputMode="decimal" placeholder="Not in yet" className={`${inputCls} text-right disabled:bg-slate-50`} /></Field>
-          <Field label="PND54 (ภ.ง.ด.54)" className="w-40"><input value={noTax ? "" : pnd} onChange={(e) => edit(setPnd)(e.target.value)} disabled={noTax} inputMode="decimal" placeholder="Not in yet" className={`${inputCls} text-right disabled:bg-slate-50`} /></Field>
+          <Field label="PP36 (ภ.พ.36)" className="w-40"><input value={noTax ? "" : pp} onChange={(e) => edit(setPp)(e.target.value)} disabled={noTax} inputMode="decimal" placeholder={noTax ? "No tax" : "Not in yet"} className={`${inputCls} text-right disabled:bg-slate-50`} /></Field>
+          <Field label="PND54 (ภ.ง.ด.54)" className="w-40"><input value={noTax ? "" : pnd} onChange={(e) => edit(setPnd)(e.target.value)} disabled={noTax} inputMode="decimal" placeholder={noTax ? "No tax" : "Not in yet"} className={`${inputCls} text-right disabled:bg-slate-50`} /></Field>
           <span className="py-2 text-sm">Total tax <b>฿{f(tax)}</b></span>
         </div>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={noTax} onChange={(e) => edit(setNoTax)(e.target.checked)} className="size-4 accent-navy" />No tax on this bill</label>
