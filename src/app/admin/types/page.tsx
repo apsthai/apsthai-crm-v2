@@ -13,7 +13,7 @@ import { addPerson, deleteRate, deleteType, removePerson, saveActivityType, save
 
 type Person = { id: string; staff: { id: string; codename: string; leaving_date: string | null } };
 type Rate = { id: string; rate: number; from_date: string };
-type Activity = { id: string; name: string; team_pct: number; supervisor_id: string | null; supervisor_pct: number; off_from: string | null; people: Person[] };
+type Activity = { id: string; name: string; team_pct: number; supervisor_id: string | null; supervisor_pct: number; off_from: string | null; people: Person[]; activities: { count: number }[] };
 type Piece = {
   id: string; name: string; unit: string; date_label: string; has_link: boolean; counts_many: boolean; admin_only: boolean;
   cycle: string; off_from: string | null; people: Person[]; rates: Rate[]; work_items: { count: number }[];
@@ -32,7 +32,7 @@ export default async function TypesPage({ searchParams }: { searchParams: Promis
   const sp = await searchParams;
   const today = todayBangkok();
   const [actRes, pieceRes, staffRes] = await Promise.all([
-    sb.from("activity_types").select("id, name, team_pct, supervisor_id, supervisor_pct, off_from, people:activity_type_people(id, staff:staff!activity_type_people_staff_id_fkey(id, codename, leaving_date))")
+    sb.from("activity_types").select("id, name, team_pct, supervisor_id, supervisor_pct, off_from, activities(count), people:activity_type_people(id, staff:staff!activity_type_people_staff_id_fkey(id, codename, leaving_date))")
       .order("sort_order").order("created_at"),
     sb.from("piece_types").select("id, name, unit, date_label, has_link, counts_many, admin_only, cycle, off_from, people:piece_type_people(id, staff:staff!piece_type_people_staff_id_fkey(id, codename, leaving_date)), rates:piece_rates(id, rate, from_date), work_items(count)")
       .order("sort_order").order("created_at"),
@@ -89,7 +89,7 @@ export default async function TypesPage({ searchParams }: { searchParams: Promis
                       <ActivityForm staff={staff} a={a} />
                       <div className="grid gap-5 md:grid-cols-2">
                         <People kind="activity" typeId={a.id} people={a.people} staff={staff} sub="Ticked for you on a new activity, where anyone can be added or taken off." />
-                        <OffOrDelete kind="activity" id={a.id} name={a.name} off={a.off_from} today={today} usedBy={0} />
+                        <OffOrDelete kind="activity" id={a.id} name={a.name} off={a.off_from} today={today} usedBy={a.activities[0]?.count ?? 0} unit={["activity", "activities"]} />
                       </div>
                     </Panel>
                   </td></tr>
@@ -273,7 +273,7 @@ function Rates({ p, used, editing, today }: { p: Piece; used: Set<string>; editi
   );
 }
 
-function OffOrDelete({ kind, id, name, off, today, usedBy }: { kind: string; id: string; name: string; off: string | null; today: string; usedBy: number }) {
+function OffOrDelete({ kind, id, name, off, today, usedBy, unit = ["item", "items"] }: { kind: string; id: string; name: string; off: string | null; today: string; usedBy: number; unit?: [string, string] }) {
   return (
     <Box title="Stop using or delete" sub="Switched off from a date, it can no longer be picked. Its history and payouts stay.">
       {off ? (
@@ -288,7 +288,7 @@ function OffOrDelete({ kind, id, name, off, today, usedBy }: { kind: string; id:
         </form>
       )}
       <div className="border-t border-slate-100 pt-3 text-[13px] text-slate-500">
-        {usedBy ? `Used by ${usedBy} ${usedBy === 1 ? "item" : "items"}, so it can only be switched off.`
+        {usedBy ? `Used by ${usedBy} ${unit[usedBy === 1 ? 0 : 1]}, so it can only be switched off.`
           : <><span className="mb-1.5 block">Nobody has used it yet.</span><DeleteButton action={deleteType} fields={{ kind, id }} label="Delete type" question={`Delete ${name}?`} /></>}
       </div>
     </Box>

@@ -27,7 +27,8 @@ export default async function MorePage() {
   return (
     <AppShell active="/more">
       <h1 className="text-2xl font-semibold text-slate-900">More</h1>
-      {(await hasWorkLog()) && <section className={card}><List items={[{ href: "/work-log", icon: "log", label: "Work log", sub: "Work that is paid per piece" }]} /></section>}
+      <section className={card}><List items={[{ href: "/activities", icon: "activity", label: "Activities", sub: "Courses, competitions, US Application" },
+        ...((await hasWorkLog()) ? [{ href: "/work-log", icon: "log", label: "Work log", sub: "Work that is paid per piece" } as Item] : [])]} /></section>
       {seesAll(me) && <section className={card}><List items={office} /></section>}
       <section className={card}>
         <List items={[{ href: "/account", icon: "person", label: "My account", sub: "Change password" }]} />

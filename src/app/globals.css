@@ -29,3 +29,6 @@ main[data-readonly] [data-edit] { display: none !important; }
 @media (max-width: 47.99rem) {
   input, select, textarea { font-size: 16px !important; }
 }
+
+/* A tick box is as wide as its words: a click on the empty space beside it does nothing. Boxed choices keep their size. */
+label:not(.border):has(> input[type="checkbox"]) { width: fit-content; }

@@ -5,6 +5,7 @@ const PATHS = {
   plus: "M12 5v14M5 12h14",
   more: "M4 7h16M4 12h16M4 17h16",
   log: "M6 3h12v18H6zM9 8h6M9 12h6M9 16h3",
+  activity: "M5 21V4h11l-1.5 4L16 12H5",
   money: "M3 6h18v12H3zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z",
   admin: "M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4",
   person: "M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c1-4 4-6 8-6s7 2 8 6",

@@ -10,10 +10,10 @@ import { FinHeader } from "../tabs";
 import { deleteReceipt } from "./actions";
 import { type Kind, kindName, KINDS, WAITING } from "./kinds";
 import { ReceiptMonth } from "./month-select";
-import { type CaseOption, type EditReceipt, type InvoiceOption, ReceiptForm } from "./receipt-form";
+import { type ActivityOption, type CaseOption, type EditReceipt, type InvoiceOption, ReceiptForm } from "./receipt-form";
 
 type PartRow = {
-  part: number; kind: Kind; case_id: string | null; what: string | null; invoice_id: string | null; received_thb: number; wht_thb: number; revenue_ex_vat: number;
+  part: number; kind: Kind; case_id: string | null; activity_id: string | null; what: string | null; activity: { id: string; name: string; closed_month: string | null } | null; invoice_id: string | null; received_thb: number; wht_thb: number; revenue_ex_vat: number;
   invoice: { id: string; invoice_no: string | null } | null; payment_lines: { receivable_id: string; amount: number }[];
   kase: { id: string; student: { codename: string } | null } | null;
 };
@@ -36,7 +36,7 @@ const gross = (p: PartRow) => Number(p.received_thb) + Number(p.wht_thb);
 const waiting = (p: PartRow) => p.kind === "visa" && !p.case_id;
 
 // Every receipt / tax invoice, whatever the money is for.
-export default async function MoneyInPage({ searchParams }: { searchParams: Promise<{ m?: string; edit?: string; invoice?: string; case?: string; ok?: string; err?: string }> }) {
+export default async function MoneyInPage({ searchParams }: { searchParams: Promise<{ m?: string; edit?: string; invoice?: string; case?: string; activity?: string; ok?: string; err?: string }> }) {
   const { supabase: sb, me } = await getMe();
   if (!seesAll(me)) redirect("/dashboard");
   const sp = await searchParams;
@@ -45,9 +45,9 @@ export default async function MoneyInPage({ searchParams }: { searchParams: Prom
   const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(sp.m ?? "") ? `${sp.m}-01` : monthStart(today);
   const end = addDays(addMonths(month, 1), -1);
 
-  const [recRes, lockRes, oldRes, numRes, invRes, caseRes, usualRes, schedRes, termRes, doneRes] = await Promise.all([
+  const [recRes, lockRes, oldRes, numRes, invRes, caseRes, usualRes, schedRes, termRes, actRes, doneRes] = await Promise.all([
     sb.from("receipts").select(`id, receipt_no, date, payer, amount_thb, wht_thb,
-      parts:payments(part, kind, case_id, what, invoice_id, received_thb, wht_thb, revenue_ex_vat, invoice:invoices(id, invoice_no), kase:cases(id, student:students(codename)), payment_lines(receivable_id, amount))`)
+      parts:payments(part, kind, case_id, activity_id, what, activity:activities(id, name, closed_month), invoice_id, received_thb, wht_thb, revenue_ex_vat, invoice:invoices(id, invoice_no), kase:cases(id, student:students(codename)), payment_lines(receivable_id, amount))`)
       .gte("date", month).lte("date", end).order("receipt_no", { ascending: false }),
     sb.rpc("locked_receipts", { p_from: month, p_to: end }),
     // Money recorded before this page existed has no receipt number.
@@ -61,10 +61,11 @@ export default async function MoneyInPage({ searchParams }: { searchParams: Prom
     // The usual visa fee, from Admin, Schools & rates.
     sb.from("income_terms").select("amount, product:products!inner(active, category:categories!inner(name_en))").eq("product.category.name_en", "Visa").eq("product.active", true)
       .eq("type", "service_fee").eq("currency", "THB").order("seq").limit(1),
+    sb.from("activities").select("id, name, selling_price, type:activity_types(name), payments(received_thb, wht_thb)").is("closed_month", null).order("created_at", { ascending: false }),
     // Rounds already checked or paid: money that comes in now goes into the next one (open_pay_date in the database).
     sb.from("payouts").select("pay_date").eq("recipient_type", "staff").neq("status", "draft"),
   ]);
-  for (const r of [recRes, lockRes, oldRes, numRes, invRes, caseRes, usualRes, schedRes, termRes, doneRes]) if (r.error) throw new Error(r.error.message);
+  for (const r of [recRes, lockRes, oldRes, numRes, invRes, caseRes, usualRes, schedRes, termRes, actRes, doneRes]) if (r.error) throw new Error(r.error.message);
   const receipts = ((recRes.data ?? []) as unknown as ReceiptRow[]).map((r) => ({ ...r, parts: [...r.parts].sort((a, b) => a.part - b.part) }));
   const locked = new Set((lockRes.data ?? []) as string[]);
   const here = `/financial/money-in?m=${month.slice(0, 7)}`;
@@ -91,6 +92,11 @@ export default async function MoneyInPage({ searchParams }: { searchParams: Prom
       payer: [c.student?.firstname, c.student?.lastname].filter(Boolean).join(" "), fee: fee ? Number(fee.amount) : null,
     };
   });
+  // What is left of the selling price fills in the amount.
+  const activities: ActivityOption[] = ((actRes.data ?? []) as unknown as { id: string; name: string; selling_price: number | null; type: { name: string } | null; payments: { received_thb: number; wht_thb: number }[] }[]).map((a) => ({
+    id: a.id, label: `${a.name} · ${a.type?.name ?? ""}`,
+    left: a.selling_price ? Math.max(0, round2(Number(a.selling_price) - a.payments.reduce((x, p) => x + Number(p.received_thb) + Number(p.wht_thb), 0))) : null,
+  }));
   const done = new Set((doneRes.data ?? []).map((p) => p.pay_date as string));
   const usual: Partial<Record<Kind, number>> = termRes.data?.[0]?.amount ? { visa: Number(termRes.data[0].amount) } : {};
   for (const p of (usualRes.data ?? []) as { kind: Kind; received_thb: number; wht_thb: number }[]) usual[p.kind] ??= round2(Number(p.received_thb) + Number(p.wht_thb));
@@ -110,11 +116,12 @@ export default async function MoneyInPage({ searchParams }: { searchParams: Prom
   const what = (p: PartRow) => {
     if (p.kind === "commission") return p.invoice && <Link href={`/financial/invoices/${p.invoice.id}`} className="text-navy hover:underline">{p.invoice.invoice_no}</Link>;
     if (p.kind === "visa") return p.kase ? <Link href={`/cases/${p.kase.id}`} className="text-navy hover:underline">{p.kase.student?.codename}</Link> : <span className="text-amber-800">{WAITING}</span>;
-    return p.what;
+    if (p.activity) return <><Link href={`/activities/${p.activity.id}`} className="text-navy hover:underline">{p.activity.name}</Link>{p.invoice && <> · <Link href={`/financial/invoices/${p.invoice.id}`} className="text-navy hover:underline">{p.invoice.invoice_no}</Link></>}</>;
+    return p.kind === "activity" ? <>{p.what}<span className="block text-amber-800">Not linked to an activity yet</span></> : p.what;
   };
   const form: EditReceipt | undefined = editing && {
-    id: editing.id, no: editing.receipt_no, date: editing.date, payer: editing.payer, amount: Number(editing.amount_thb), wht: Number(editing.wht_thb), locked: locked.has(editing.id),
-    parts: editing.parts.map((p) => ({ kind: p.kind, amount: round2(gross(p)), invoiceId: p.invoice_id, caseId: p.case_id, what: p.what, lines: p.payment_lines.map((l) => ({ id: l.receivable_id, amount: Number(l.amount) })) })),
+    id: editing.id, no: editing.receipt_no, date: editing.date, payer: editing.payer, amount: Number(editing.amount_thb), wht: Number(editing.wht_thb), locked: locked.has(editing.id), closed: editing.parts.find((p) => p.activity?.closed_month)?.activity?.name ?? null,
+    parts: editing.parts.map((p) => ({ kind: p.kind, amount: round2(gross(p)), invoiceId: p.invoice_id, caseId: p.case_id, activityId: p.activity_id, what: p.what, lines: p.payment_lines.map((l) => ({ id: l.receivable_id, amount: Number(l.amount) })) })),
   };
 
   return (
@@ -126,8 +133,8 @@ export default async function MoneyInPage({ searchParams }: { searchParams: Prom
       {admin && (
         <section id="form" className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-5">
           <h2 className="text-base font-semibold text-slate-900">{editing ? `Edit ${editing.receipt_no}` : "Add money in"}</h2>
-          <ReceiptForm key={editing?.id ?? `new${sp.invoice ?? ""}${sp.case ?? ""}${numRes.data?.length}`} invoices={invoices} cases={cases} usual={usual} last={last} schedules={(schedRes.data ?? []).map((s) => ({ ...s, done: done.has(s.pay_date) }))}
-            today={today} start={sp.invoice} startCase={sp.case} edit={form} cancelHref={here} />
+          <ReceiptForm key={editing?.id ?? `new${sp.invoice ?? ""}${sp.case ?? ""}${sp.activity ?? ""}${numRes.data?.length}`} invoices={invoices} cases={cases} activities={activities} usual={usual} last={last} schedules={(schedRes.data ?? []).map((s) => ({ ...s, done: done.has(s.pay_date) }))}
+            today={today} start={sp.invoice} startCase={sp.case} startActivity={sp.activity} edit={form} cancelHref={here} />
         </section>
       )}
 
@@ -152,7 +159,7 @@ export default async function MoneyInPage({ searchParams }: { searchParams: Prom
                   const buttons = admin && (
                     <span className="inline-flex flex-wrap items-center gap-1.5 sm:justify-end">
                       <Link href={`${here}&edit=${r.id}#form`} data-edit aria-label={`Edit ${r.receipt_no}`} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] text-navy hover:border-navy">Edit</Link>
-                      {locked.has(r.id) ? <span className="text-xs text-slate-500">Round checked</span> : <DeleteButton action={deleteReceipt} fields={{ id: r.id, m: month.slice(0, 7) }} question="Delete this?" />}
+                      {locked.has(r.id) ? <span className="text-xs text-slate-500">Round checked</span> : r.parts.some((p) => p.activity?.closed_month) ? <span className="text-xs text-slate-500">Activity closed</span> : <DeleteButton action={deleteReceipt} fields={{ id: r.id, m: month.slice(0, 7) }} question="Delete this?" />}
                     </span>
                   );
                   return (
