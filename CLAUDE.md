@@ -79,6 +79,16 @@ The database in Supabase was kept and is the source of truth.
   `delete_correction`; the database works out the difference and the round.
 - A round whose total is below 0 cannot be checked: the rest is taken off in a later round.
 
+## Today and Send work (Dec 2026)
+- `/dashboard` is "Today": it takes the place of the staff dashboard, Reminders and Approvals in the menu. Flight Deck is `/flight-deck`.
+  `/reminders` and `/approvals` still exist as the lists behind it. "Needs you" and the number on the menu both come from `lib/needs.ts`;
+  late, no next step and quiet come from `lib/workload.ts`. Do not count them anywhere else.
+- Work about a case is sent in the CRM (`sent_work`), to one person. Written only through `save_sent_work`, `sent_work_step`,
+  `delete_sent_work`, `save_work_reply`, `delete_work_reply`. People change and delete only their own replies. Once somebody answered, it is
+  cancelled, not deleted.
+- It can hold contact details, so the viewer never sees it (like Notes), not in the change log either. `anonymize_student` deletes it.
+- `sent_work_seen` is only "when did I last open this", so it has no ChangeLog trigger.
+
 ## Roles
 - `staff`: own cases. `admin`: everything. `viewer` (owner-approved 18 Nov 2026, for the advisor): sees every page admin sees,
   changes nothing, never sees contact details. In the database a restrictive policy on every table refuses any insert,

@@ -1,0 +1,41 @@
+"use client";
+
+import { startTransition, useActionState, useState } from "react";
+import Link from "next/link";
+import { CasePick, type CaseOption } from "@/components/case-pick";
+import { DatePick } from "@/components/date-pick";
+import { Field, inputCls } from "@/components/fields";
+import { Submit } from "@/components/submit";
+import { saveWork } from "./actions";
+
+export type WorkIn = { id: string | null; caseId: string; noCase: boolean; title: string; details: string; to: string; due: string };
+
+export function WorkForm({ work, cases, people, cancel }: { work: WorkIn; cases: CaseOption[]; people: { id: string; codename: string }[]; cancel: string }) {
+  const [err, action, busy] = useActionState(saveWork, null);
+  const [caseId, setCase] = useState(work.caseId);
+  const [none, setNone] = useState(work.noCase);
+  return (
+    <form className="flex flex-col gap-3.5" onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); startTransition(() => action(fd)); }}>
+      {work.id && <input type="hidden" name="id" value={work.id} />}
+      {!none && <CasePick cases={cases} value={caseId} onChange={setCase} name="case_id" />}
+      <label className="flex min-h-8 items-center gap-2 text-sm"><input type="checkbox" name="no_case" checked={none} onChange={(e) => setNone(e.target.checked)} className="size-4 accent-navy" />Not about a case</label>
+      <Field label="What needs to be done"><input name="title" required maxLength={200} defaultValue={work.title} className={inputCls} /></Field>
+      <Field label="Details (optional)"><textarea name="details" rows={3} maxLength={4000} defaultValue={work.details} placeholder="Anything they need to know" className={inputCls} /></Field>
+      <div className="flex flex-wrap gap-3">
+        <Field label="Send to" className="flex-[1_1_160px]">
+          <select name="to" required defaultValue={work.to} className={inputCls}>
+            <option value="" disabled>Choose</option>
+            {people.map((p) => <option key={p.id} value={p.id}>{p.codename}</option>)}
+          </select>
+        </Field>
+        <div className="flex flex-col gap-1"><span className="text-[13px] font-medium text-slate-600">Due</span><DatePick name="due" defaultValue={work.due} label="Due" /></div>
+      </div>
+      <p className="text-[13px] text-slate-500">No ID card numbers or health details, as in Notes.</p>
+      {err && <p role="alert" className="text-sm text-brand-red">{err}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <Link href={cancel} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm text-navy hover:border-navy">Cancel</Link>
+        <Submit busy={busy}>{work.id ? "Save changes" : "Send"}</Submit>
+      </div>
+    </form>
+  );
+}

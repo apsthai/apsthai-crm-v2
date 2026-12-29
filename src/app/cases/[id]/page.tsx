@@ -22,6 +22,8 @@ import { AddByHand } from "@/app/financial/collect-table";
 import { type ChipState, StageChip } from "./stage-chip";
 import { type Note, NotesCard } from "./notes-card";
 import { loadVisa, VisaMoney, VisaPayout } from "./visa";
+import { SentWorkCard } from "@/app/sent/case-card";
+import { type SentWork, WORK } from "@/app/sent/shared";
 import { VisaFee } from "./visa-fee";
 
 const CURRENCIES = ["GBP", "THB", "USD", "EUR", "AUD", "NZD", "CAD", "SGD", "CHF"];
@@ -101,11 +103,12 @@ export default async function CasePage({ params, searchParams }: {
   const { data: appDelLog } = await sb.from("change_log").select("old_value, changed_at, changed_by").eq("table_name", "applications").eq("action", "delete").like("old_value", `%"case_id": "${id}"%`);
   // Notes: a viewer cannot read them (RLS), so do not even ask. Deleted notes show in History for admin only.
   const viewerNow = isViewer(me);
-  const [notesRes, noteDelLog] = viewerNow
-    ? [{ data: [] }, { data: [] }]
+  const [notesRes, noteDelLog, sentRes] = viewerNow
+    ? [{ data: [] }, { data: [] }, { data: [] }]
     : await Promise.all([
       sb.from("case_notes").select("id, body, talked_on, talked_with, created_at, created_by").eq("case_id", id).order("talked_on", { ascending: false }).order("created_at", { ascending: false }),
       sb.from("change_log").select("changed_at, changed_by").eq("table_name", "case_notes").eq("action", "delete").like("old_value", `%"case_id": "${id}"%`),
+      sb.from("sent_work").select(WORK).eq("case_id", id).order("created_at", { ascending: false }),
     ]);
   const noteRows = (notesRes.data ?? []) as Note[];
   const { data: revertLog } = await sb.from("change_log").select("changed_at, changed_by").eq("table_name", "cases").eq("action", "revert").eq("row_id", id);
@@ -468,6 +471,8 @@ export default async function CasePage({ params, searchParams }: {
               </form>
             )}
           </Card>
+
+          {!viewer && <SentWorkCard rows={(sentRes.data ?? []) as unknown as SentWork[]} caseId={id} who={who} today={today} />}
 
           <Card title="History">
             <div className="flex flex-col gap-2">

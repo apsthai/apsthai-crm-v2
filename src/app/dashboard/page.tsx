@@ -1,269 +1,246 @@
-import { AppShell, Bar, Card, Tile, TodayTabs } from "@/components/app-shell";
-import { getMe, seesAll } from "@/lib/auth";
-import { loadCycles, type CycleData } from "@/lib/cycle-data";
-import { cycleOf, cycleStarting, daysBetween, fmtDate, fmtLongDate, fmtMonth, fmtMonthShort, hourBangkok, todayBangkok } from "@/lib/dates";
-import { fmtPoints, fmtTHBShort } from "@/lib/money";
-import { loadAdmin, loadCompany, loadMine, type TaskRow } from "./data";
-import { FlightDeck } from "./flight-deck";
-import { loadFlightDeck } from "./flight-data";
+import Link from "next/link";
+import { AppShell, Bar, Card, TodayTabs } from "@/components/app-shell";
+import { Flash } from "@/components/flash";
+import { getMe, isViewer, seesAll } from "@/lib/auth";
+import { addDays, cycleOf, fmtDate, fmtLongDate, fmtMonth, hourBangkok, todayBangkok } from "@/lib/dates";
+import { fmtPoints } from "@/lib/money";
+import { loadNeeds, type Need } from "@/lib/needs";
+import { loadWorkload, personLoad, type Workload } from "@/lib/workload";
+import { aboutCase, dueText, isOpen, type SentWork, WORK } from "../sent/shared";
+import { loadCompany, loadMine } from "./data";
+import { type Todo, TodoList } from "./todo-list";
 
-// ?view=2027 shows the cycle Sep 2027 - Aug 2028; ?view=2026v2027 compares two cycles next to each other.
-// No view: today's cycle.
-function parseView(view: string | undefined, current: number) {
-  const one = /^(\d{4})$/.exec(view ?? "");
-  if (one) return [Number(one[1])];
-  const two = /^(\d{4})v(\d{4})$/.exec(view ?? "");
-  if (two && Number(two[2]) === Number(two[1]) + 1) return [Number(two[1]), Number(two[2])];
-  return [current];
-}
+const COMING = 7; // days ahead
 
-export default async function Dashboard({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
-  const { supabase, me } = await getMe();
+// Today: what this person has to do now. It takes the place of the staff dashboard, Reminders and Approvals in the menu.
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ ok?: string; err?: string }> }) {
+  const { supabase: sb, me } = await getMe();
+  const sp = await searchParams;
   const today = todayBangkok();
+  const all = seesAll(me);
+  const viewer = isViewer(me);
   const cycle = cycleOf(today);
-  const isAdmin = seesAll(me);
-  const thisYear = Number(cycle.start.slice(0, 4));
-  const years = parseView((await searchParams).view, thisYear);
-  const [mine, company, admin, fd, cy] = await Promise.all([
-    loadMine(supabase, me.id, today, cycle),
-    loadCompany(supabase, cycle),
-    isAdmin ? loadAdmin(supabase, today, cycle) : Promise.resolve(null),
-    isAdmin ? loadFlightDeck(supabase, today, cycle) : Promise.resolve(null),
-    isAdmin ? loadCycles(supabase, today, years.map(cycleStarting)) : Promise.resolve(null),
-  ]);
-  const day = daysBetween(cycle.start, today) + 1, total = daysBetween(cycle.start, cycle.end) + 1;
-  const view = years.join("v");
   const h = hourBangkok();
   const greeting = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+  const [load, needs, mine, company, staffRes, newRes, sentRes] = await Promise.all([
+    loadWorkload(sb, today),
+    loadNeeds(),
+    all ? null : loadMine(sb, me.id, cycle),
+    all ? null : loadCompany(sb, cycle),
+    sb.from("staff").select("id, codename"),
+    viewer ? { data: [] } : sb.rpc("new_work_replies"),
+    viewer ? { data: [] } : sb.from("sent_work").select(WORK).eq("from_id", me.id),
+  ]);
+  const who = new Map((staffRes.data ?? []).map((x) => [x.id as string, x.codename as string]));
+
+  // My tasks and the work I accepted, by date. Work I have not accepted yet stays in Sent to you, whatever its date.
+  const tasks: (Todo & { day: string })[] = load.tasks.filter((t) => t.assigned_to === me.id).map((t) => ({
+    key: `t${t.id}`, kind: "task", id: t.id, title: t.title, sub: `${t.case.student.codename} · ${load.taskLine(t)}`, href: `/cases/${t.case.id}`,
+    day: t.due_date, due: dueText(t.due_date, today), late: t.due_date < today, caseId: t.case.id, student: t.case.student.codename,
+  }));
+  const toMe = load.work.filter((w) => w.to_id === me.id);
+  const workItem = (w: SentWork): Todo & { day: string } => ({
+    key: `w${w.id}`, kind: "work", id: w.id, title: w.title, sub: `From ${who.get(w.from_id)} · ${aboutCase(w)}`, href: `/sent/${w.id}`,
+    day: w.due_date, due: dueText(w.due_date, today), late: w.due_date < today, caseId: null, student: w.case?.student.codename ?? null, fresh: !w.accepted_at,
+  });
+  const mineNow = [...tasks, ...toMe.filter((w) => w.accepted_at).map(workItem)].sort((a, b) => a.day.localeCompare(b.day));
+  const late = mineNow.filter((t) => t.day < today);
+  const now = mineNow.filter((t) => t.day === today);
+  const coming = tasks.filter((t) => t.day > today && t.day <= addDays(today, COMING));
+  const sentToMe = [...toMe.filter((w) => !w.accepted_at), ...toMe.filter((w) => w.accepted_at && w.due_date > today)].map(workItem);
+
+  const sent = (sentRes.data ?? []) as unknown as SentWork[];
+  const works = new Map([...load.work, ...sent].map((w) => [w.id, w as SentWork]));
+  const news = ((newRes.data ?? []) as { work_id: string; kind: string; by_id: string; at: string }[]).sort((a, b) => b.at.localeCompare(a.at));
+  const missing = news.filter((n) => !works.has(n.work_id)).map((n) => n.work_id); // finished work that was sent to me
+  if (missing.length) for (const w of ((await sb.from("sent_work").select(WORK).in("id", missing)).data ?? []) as unknown as SentWork[]) works.set(w.id, w);
+
+  const days = [{ label: "Tomorrow", date: addDays(today, 1) }, { label: "In 3 days", date: addDays(today, 3) }, { label: "Next week", date: addDays(today, 7) }];
+  const mineLoad = personLoad(load, me.id, today);
+  const block = (title: string, items: Todo[], tone: "late" | "plain", empty?: string) => (items.length > 0 || empty) && (
+    <Card title={title} right={items.length ? <Count n={items.length} late={tone === "late"} /> : undefined}><TodoList items={items} days={days} empty={empty} /></Card>
+  );
+
+  const work = (
+    <>
+      {block("Late", late, "late")}
+      {block("Today", now, "plain", all ? undefined : late.length ? "Nothing more for today." : "Nothing late or due today.")}
+      {block("Sent to you", sentToMe, "plain")}
+      {news.length > 0 && (
+        <Card title="New replies" right={<Count n={news.length} />}>
+          {news.map((n) => {
+            const w = works.get(n.work_id);
+            return w && (
+              <Link key={n.work_id} href={`/sent/${n.work_id}`} className="flex items-center gap-3 border-b border-slate-100 py-3 text-sm last:border-0 hover:bg-slate-50">
+                <span className="min-w-0 flex-1"><span className="block font-medium">{w.title}</span>
+                  <span className="block text-[13px] text-slate-500">{who.get(n.by_id) ?? "Someone"} {REPLY[n.kind] ?? "replied"} · {aboutCase(w)}</span></span>
+                <span className="text-[13px] text-slate-500">{timeOf(n.at, today)}</span>
+              </Link>
+            );
+          })}
+        </Card>
+      )}
+      {coming.length > 0 && (
+        <details className="rounded-xl border border-slate-200 bg-white px-5 py-3.5">
+          <summary className="cursor-pointer text-sm font-medium text-navy">Coming up in the next {COMING} days ({coming.length})</summary>
+          <div className="mt-2"><TodoList items={coming} days={days} /></div>
+        </details>
+      )}
+    </>
+  );
+  const weekAgo = addDays(today, -7);
+  const youSent = !viewer && (
+    <Card title="You sent">
+      <Row label="Waiting to be accepted" value={sent.filter((w) => isOpen(w) && !w.accepted_at).length} />
+      <Row label="Being done" value={sent.filter((w) => isOpen(w) && w.accepted_at).length} />
+      <Row label="Done in the last 7 days" value={sent.filter((w) => w.done_at && w.done_at.slice(0, 10) >= weekAgo).length} last />
+      <p className="mt-2 text-sm"><Link href="/sent" className="text-navy hover:underline">See all</Link></p>
+    </Card>
+  );
 
   return (
-    <AppShell name={me.codename} active="/dashboard">
-      <TodayTabs active="/dashboard" />
-      {fd ? (
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-semibold text-slate-900">Flight Deck</h1>
-            <p className="mt-1 text-sm text-slate-500">{fmtLongDate(today)} · {cycle.label} · day {day} of {total} ({Math.round((day / total) * 100)}% of the cycle gone)</p>
-          </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="text-[13px] text-slate-500">{greeting}, {me.codename}</span>
-            <CyclePicker view={view} thisYear={thisYear} />
-          </div>
-        </div>
-      ) : (
+    <AppShell active="/dashboard">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold text-slate-900">{greeting}, {me.codename}</h1>
-          <p className="mt-1 text-sm text-slate-500">{fmtLongDate(today)} · {cycle.label}</p>
+          <h1 className="text-2xl font-semibold text-slate-900">Today</h1>
+          <p className="mt-1 text-sm text-slate-500">{greeting}, {me.codename} · {fmtLongDate(today)}</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          {!viewer && <Link href="/sent/new" className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-navy hover:border-navy">+ Send work</Link>}
+          <TodayTabs active="/dashboard" />
+        </div>
+      </div>
+      <Flash ok={sp.ok} err={sp.err} />
+
+      {all ? (
+        <>
+          <Needs needs={needs} viewer={viewer} />
+          {work}
+          <Team load={load} today={today} />
+          {youSent}
+        </>
+      ) : (
+        <div className="flex flex-wrap items-start gap-6">
+          <div className="flex min-w-0 flex-[3_1_520px] flex-col gap-6">{work}</div>
+          <aside className="flex min-w-0 flex-[2_1_300px] flex-col gap-6">
+            <Card title="Your cases">
+              <Row label="No next step" value={mineLoad.noNext} />
+              <Row label="Untouched for 14 days" value={mineLoad.quiet} last />
+              <p className="mt-2 text-sm"><Link href="/reminders" className="text-navy hover:underline">Open list</Link></p>
+            </Card>
+            {youSent}
+            {mine && company && <Numbers mine={mine} company={company} cycle={cycle.label} />}
+          </aside>
         </div>
       )}
-      {admin && fd && cy ? <AdminView admin={admin} fd={fd} cy={cy} current={view === String(thisYear)} mine={mine} />
-        : <StaffView mine={mine} company={company} cycle={cycle.label} />}
     </AppShell>
   );
 }
 
-type Mine = Awaited<ReturnType<typeof loadMine>>;
-type Admin = NonNullable<Awaited<ReturnType<typeof loadAdmin>>>;
-type FD = NonNullable<Awaited<ReturnType<typeof loadFlightDeck>>>;
+const REPLY: Record<string, string> = { more_time: "asks for more time", new_date: "changed the date", passed: "passed it on", done: "marked it as done", reopened: "opened it again", cancelled: "cancelled it" };
+const timeOf = (ts: string, today: string) => {
+  const p = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", ...o }).format(new Date(ts));
+  const day = p({ year: "numeric", month: "2-digit", day: "2-digit" });
+  return day === today ? p({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) : fmtDate(day);
+};
 
-function StaffView({ mine, company, cycle }: { mine: Mine; company: Awaited<ReturnType<typeof loadCompany>>; cycle: string }) {
-  const kpiPct = mine.kpi ? (mine.points / mine.kpi) * 100 : 0;
-  const maxStage = Math.max(1, ...mine.stages.map((s) => s.n));
+const Count = ({ n, late = false }: { n: number; late?: boolean }) => <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${late ? "bg-red-50 text-brand-red" : "bg-navy-50 text-navy"}`}>{n}</span>;
+const PILL = { late: "bg-red-50 text-brand-red", wait: "bg-amber-50 text-amber-800", plain: "bg-navy-50 text-navy" };
+
+function Needs({ needs, viewer }: { needs: Need[]; viewer: boolean }) {
   return (
-    <>
-      <div className="flex flex-wrap gap-3">
-        <Tile label="Overdue" value={String(mine.tasks.overdue)} sub="Past the due date" tone={mine.tasks.overdue ? "red" : "ink"} />
-        <Tile label="Due today" value={String(mine.tasks.dueToday)} sub={`${mine.tasks.later} more in the next 7 days`} />
-        <Tile label="Active cases" value={String(mine.activeCases)} sub={`Across ${mine.services} ${mine.services === 1 ? "service" : "services"}`} />
-        <Tile label="My points" value={fmtPoints(mine.points)} tone="navy"
-          sub={mine.kpi ? `KPI ${fmtPoints(mine.kpi)} · ${fmtPoints(Math.max(0, mine.kpi - mine.points))} to go` : "No KPI"} />
-      </div>
-
-      <div className="flex flex-wrap items-start gap-6">
-        <Card title="To do" sub="Overdue first, then today." className="flex-[3_1_520px]">
-          <TaskList tasks={mine.tasks.now} empty="Nothing overdue or due today." />
-          {mine.tasks.later > 0 && <p className="mt-3 text-[13px] text-slate-500">Coming up in the next 7 days: {mine.tasks.later} more</p>}
-        </Card>
-
-        <div className="flex min-w-0 flex-[2_1_320px] flex-col gap-6">
-          <Card title="My cases by stage" sub={`${mine.activeCases} active ${mine.activeCases === 1 ? "case" : "cases"}`}>
-            {mine.stages.length === 0 ? <Empty text="No active cases." /> : (
-              <div className="flex flex-col gap-2.5">
-                {mine.stages.map((s) => (
-                  <div key={s.name} className="flex items-center gap-2.5 text-sm">
-                    <span className="w-28 flex-none truncate">{s.name}</span>
-                    <div className="flex-1"><Bar pct={(s.n / maxStage) * 100} /></div>
-                    <span className="w-6 text-right font-semibold">{s.n}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-
-          <Card title="My points" sub={`${cycle}, counted when the student enrols`}>
-            {mine.pointsByService.length === 0 ? <Empty text="No points yet in this cycle." /> : (
-              <div className="flex flex-col">
-                {mine.pointsByService.map((p) => (
-                  <div key={p.name} className="flex justify-between border-b border-slate-100 py-2 text-sm">
-                    <span>{p.name}</span><span className="font-semibold">{fmtPoints(p.pts)}</span>
-                  </div>
-                ))}
-              </div>
-            )}
-            {mine.kpi ? (
-              <div className="flex flex-col gap-1.5 pt-3.5">
-                <div className="flex justify-between text-sm font-semibold">
-                  <span className="text-navy">Me: {fmtPoints(mine.points)} of KPI {fmtPoints(mine.kpi)}</span>
-                  <span className="text-brand-red">{fmtPoints(Math.max(0, mine.kpi - mine.points))} to go</span>
-                </div>
-                <Bar pct={kpiPct} />
-                <span className="text-[13px] text-slate-500">{Math.round(kpiPct)}% of my KPI</span>
-              </div>
-            ) : null}
-            <div className="flex justify-between pt-3.5 text-sm text-slate-600">
-              <span>Whole team</span><span className="font-semibold">{fmtPoints(mine.teamPoints)} points</span>
-            </div>
-          </Card>
-
-          <Card title="APSthai so far" sub={`${cycle}, whole company`}>
-            <Row label="Successful cases" value={String(company.successful)} />
-            <Row label="Active cases" value={String(company.active)} />
-            <Row label="Team points" value={fmtPoints(mine.teamPoints)} last />
-          </Card>
-
-          <Waiting mine={mine} />
-        </div>
-      </div>
-    </>
-  );
-}
-
-const cyLabel = (y: number) => `Sep ${y} - Aug ${y + 1}`;
-
-// Choose one cycle (today's is the default) or two cycles next to each other to compare.
-function CyclePicker({ view, thisYear }: { view: string; thisYear: number }) {
-  const ys = [thisYear - 1, thisYear, thisYear + 1, thisYear + 2];
-  return (
-    <form action="/dashboard" className="flex items-center gap-2 text-sm">
-      <select name="view" defaultValue={view} aria-label="Cycle" className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5">
-        <optgroup label="One cycle">
-          {ys.map((y) => <option key={y} value={String(y)}>{cyLabel(y)}{y === thisYear ? " (this cycle)" : ""}</option>)}
-        </optgroup>
-        <optgroup label="Compare two cycles">
-          {ys.slice(0, -1).map((y) => <option key={y} value={`${y}v${y + 1}`}>{`${y}-${String(y + 1).slice(2)} vs ${y + 1}-${String(y + 2).slice(2)}`}</option>)}
-        </optgroup>
-      </select>
-      <button className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-navy">Show</button>
-    </form>
-  );
-}
-
-function AdminView({ admin, fd, cy, current, mine }: { admin: Admin; fd: FD; cy: CycleData[]; current: boolean; mine: Mine }) {
-  const max = Math.max(1, ...admin.forecast.map((f) => f.confirmed + f.pipeline));
-  const maxPipe = Math.max(1, ...admin.pipeline.map((p) => p.thb));
-  return (
-    <>
-      {admin.missingRate && (
-        <p role="alert" className="rounded-lg bg-red-50 px-4 py-3 text-sm text-brand-red">
-          Some amounts are in a currency with no exchange rate yet, so they count as ฿0 below.
-        </p>
-      )}
-
-      <FlightDeck fd={fd} cy={cy} current={current} />
-
-      <div className="flex flex-wrap items-stretch gap-6">
-        <Card title="Forecast, next 6 months" sub="Incl. VAT" className="flex-[3_1_520px]"
-          right={<span className="flex gap-4 text-slate-600">
-            <span className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-navy" />Confirmed</span>
-            <span className="flex items-center gap-1.5"><span className="size-3 rounded-sm bg-[#9dbbd3]" />Pipeline × probability</span>
-          </span>}>
-          <div className="mt-5 flex h-[220px] items-end gap-3 border-b border-slate-300">
-            {admin.forecast.map((f) => {
-              const total = f.confirmed + f.pipeline;
-              return (
-                <div key={f.month} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-                  <span className="text-xs font-semibold text-slate-700">{total ? fmtTHBShort(total) : ""}</span>
-                  <div className="flex w-full max-w-14 flex-col justify-end" style={{ height: `${(total / max) * 100}%` }}>
-                    {f.pipeline > 0 && <div className="rounded-t bg-[#9dbbd3]" style={{ height: `${(f.pipeline / total) * 100}%` }} />}
-                    {f.confirmed > 0 && <div className={f.pipeline > 0 ? "bg-navy" : "rounded-t bg-navy"} style={{ height: `${(f.confirmed / total) * 100}%` }} />}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="mt-2 flex gap-3">
-            {admin.forecast.map((f) => <span key={f.month} className="flex-1 text-center text-xs text-slate-500">{fmtMonthShort(f.month)}</span>)}
-          </div>
-        </Card>
-
-        <Card title="Pipeline by service" sub="Active cases, value × probability, incl. VAT" className="flex-[2_1_340px]">
-          {admin.pipeline.length === 0 ? <Empty text="No active cases yet." /> : (
-            <div className="flex flex-col gap-3">
-              {admin.pipeline.map((p) => (
-                <div key={p.name} className="flex flex-col gap-1">
-                  <div className="flex justify-between text-sm">
-                    <span>{p.name} <span className="text-slate-500">· {p.cases} {p.cases === 1 ? "case" : "cases"}</span></span>
-                    <span className="font-semibold">{fmtTHBShort(p.thb)}</span>
-                  </div>
-                  <Bar pct={(p.thb / maxPipe) * 100} />
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-      </div>
-
-      <Card title="My work today"
-        right={`${mine.tasks.dueToday} due today · ${mine.tasks.overdue} overdue · ${mine.activeCases} active cases`}>
-        <TaskList tasks={mine.tasks.now} empty="Nothing overdue or due today." />
-      </Card>
-
-      <Waiting mine={mine} />
-    </>
-  );
-}
-
-function TaskList({ tasks, empty }: { tasks: TaskRow[]; empty: string }) {
-  if (!tasks.length) return <Empty text={empty} />;
-  return (
-    <div className="flex flex-col">
-      {tasks.map((t) => (
-        <div key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-100 py-3">
-          <span className={`rounded-md px-2 py-0.5 text-xs font-semibold ${t.lateDays > 0 ? "bg-red-50 text-brand-red" : "bg-navy-50 text-navy"}`}>
-            {t.lateDays > 0 ? `${t.lateDays} ${t.lateDays === 1 ? "day" : "days"} late` : "Today"}
-          </span>
-          <div className="min-w-0 flex-[1_1_240px]">
-            <div className="text-sm font-medium">{t.title}</div>
-            <div className="text-[13px] text-slate-500">{t.student} · {t.service} · {t.stage}</div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function Waiting({ mine }: { mine: Mine }) {
-  if (!mine.waiting.length) return null;
-  return (
-    <Card title="Waiting for Admin">
-      {mine.waiting.map((w) => (
-        <div key={w.id} className="border-b border-slate-100 py-2 last:border-0">
-          <div className="text-sm">{w.case.student.codename} · {w.case.category.name_en} · {fmtMonth(w.case.intake)}</div>
-          <div className="text-[13px] text-slate-500">Sent for approval on {fmtDate(w.date)}</div>
-        </div>
-      ))}
+    <Card title={viewer ? "Waiting for Admin" : "Needs you"} sub="Most urgent first. A line goes away when it is done." right={needs.length ? <Count n={needs.length} /> : undefined}>
+      {needs.length === 0 && <p className="py-2 text-sm text-slate-400">Nothing is waiting.</p>}
+      <ul className="flex flex-col">
+        {needs.map((n) => (
+          <li key={n.key} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-slate-100 py-3 text-sm last:border-0">
+            <div className="min-w-0 flex-[1_1_280px]"><div className="font-medium text-slate-900">{n.what}</div><div className="text-[13px] text-slate-500">{n.about}</div></div>
+            <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap ${PILL[n.tone]}`}>{n.pill}</span>
+            <Link href={n.href} className="ml-auto rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-center text-[13px] font-medium text-navy hover:border-navy md:w-32">{n.button}</Link>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }
 
-function Row({ label, value, last }: { label: string; value: string; last?: boolean }) {
+function Team({ load, today }: { load: Workload; today: string }) {
+  const th = "border-b border-slate-200 px-3 py-2 text-xs font-semibold tracking-wide text-slate-500 uppercase";
+  const td = "border-b border-slate-100 px-3 py-2.5";
+  const ph = <span className="sr-only">List</span>;
   return (
-    <div className={`flex justify-between py-2 text-sm ${last ? "" : "border-b border-slate-100"}`}>
-      <span>{label}</span><span className="font-semibold">{value}</span>
-    </div>
+    <Card title="Team work" sub="One line for each person. Red is only for work past its date.">
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
+          <thead><tr className="text-left"><th className={th}>Staff</th><th className={th}>Late</th><th className={th}>No next step</th><th className={th}>Quiet for 14 days</th><th className={th}>{ph}</th></tr></thead>
+          <tbody>
+            {load.staff.map((s) => {
+              const p = personLoad(load, s.id, today);
+              return (
+                <tr key={s.id}>
+                  <th scope="row" className={`${td} text-left font-medium`}>{s.codename}</th>
+                  <td className={td}>{p.late ? <Count n={p.late} late /> : <span className="text-slate-400">0</span>}</td>
+                  <td className={td}>{p.noNext || <span className="text-slate-400">0</span>}</td>
+                  <td className={td}>{p.quiet || <span className="text-slate-400">0</span>}</td>
+                  <td className={`${td} text-right`}><Link href={`/reminders?staff=${s.id}`} aria-label={`Open list of ${s.codename}`} className="text-[13px] whitespace-nowrap text-navy hover:underline">Open list</Link></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   );
 }
 
-function Empty({ text }: { text: string }) {
-  return <p className="py-2 text-sm text-slate-400">{text}</p>;
+type Mine = Awaited<ReturnType<typeof loadMine>>;
+
+// Points and cases of the person, and the company so far.
+function Numbers({ mine, company, cycle }: { mine: Mine; company: Awaited<ReturnType<typeof loadCompany>>; cycle: string }) {
+  const pct = mine.kpi ? (mine.points / mine.kpi) * 100 : 0;
+  const max = Math.max(1, ...mine.stages.map((s) => s.n));
+  return (
+    <>
+      {mine.waiting.length > 0 && (
+        <Card title="Waiting for Admin">
+          {mine.waiting.map((w) => (
+            <Link key={w.id} href={`/cases/${w.case.id}`} className="block border-b border-slate-100 py-2 text-sm last:border-0">
+              {w.case.student.codename} · {w.case.category.name_en} · {fmtMonth(w.case.intake)}
+              <span className="block text-[13px] text-slate-500">Sent for approval on {fmtDate(w.date)}</span>
+            </Link>
+          ))}
+        </Card>
+      )}
+      <Card title="My points" sub={`${cycle}, counted when the student enrols`}>
+        {mine.pointsByService.length === 0 ? <p className="py-2 text-sm text-slate-400">No points yet in this cycle.</p> : mine.pointsByService.map((p) => <Row key={p.name} label={p.name} value={fmtPoints(p.pts)} />)}
+        {mine.kpi ? (
+          <div className="flex flex-col gap-1.5 pt-3">
+            <div className="flex justify-between text-sm font-semibold"><span className="text-navy">Me: {fmtPoints(mine.points)} of KPI {fmtPoints(mine.kpi)}</span><span className="text-brand-red">{fmtPoints(Math.max(0, mine.kpi - mine.points))} to go</span></div>
+            <Bar pct={pct} />
+            <span className="text-[13px] text-slate-500">{Math.round(pct)}% of my KPI</span>
+          </div>
+        ) : null}
+      </Card>
+      <Card title="My cases by stage" sub={`${mine.activeCases} active ${mine.activeCases === 1 ? "case" : "cases"}`}>
+        {mine.stages.length === 0 ? <p className="py-2 text-sm text-slate-400">No active cases.</p> : (
+          <div className="flex flex-col gap-2.5">
+            {mine.stages.map((s) => (
+              <div key={s.name} className="flex items-center gap-2.5 text-sm">
+                <span className="w-28 flex-none truncate">{s.name}</span><div className="flex-1"><Bar pct={(s.n / max) * 100} /></div><span className="w-6 text-right font-semibold">{s.n}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+      <Card title="APSthai so far" sub={`${cycle}, whole company`}>
+        <Row label="Successful cases" value={company.successful} />
+        <Row label="Active cases" value={company.active} />
+        <Row label="Team points" value={fmtPoints(mine.teamPoints)} last />
+      </Card>
+    </>
+  );
+}
+
+function Row({ label, value, last }: { label: string; value: string | number; last?: boolean }) {
+  return <div className={`flex justify-between py-2 text-sm ${last ? "" : "border-b border-slate-100"}`}><span>{label}</span><span className="font-semibold">{value}</span></div>;
 }
